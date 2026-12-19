@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219d';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219d';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219d';
+import { connect } from './net.js?v=20261219e';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219e';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219e';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -232,10 +232,10 @@ function renderLobby() {
         <div id="qr" class="qr" aria-label="QR code to join"></div>
       </div>
       <div id="lplayers" class="lplayers"></div>
-      <div class="tonight" aria-label="Tonight’s topics"><h3>Tonight’s topics</h3><p><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1f8a4c">Money Smarts</span><span style="--c:#c94f97">PsychToons ideas</span><span style="--c:#2e7bb8">Big World</span><span style="--c:#7a4fc9">Silly drawings</span><span style="--c:#1d8a86">Cards</span></p></div>
+      <div class="tonight" aria-label="Tonight’s topics"><h3>Tonight’s topics</h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
     </section>
     <section class="menu" aria-label="Games">
-      <h2 class="menuhead">Pick a game</h2>
+      <div class="menutop"><h2 class="menuhead">Pick a game</h2><div class="mtabs" id="mtabs" role="tablist">${MENU.map((m, i) => `<button type="button" role="tab" class="mtab" data-pg="${i}" style="--mc:${m.c}">${esc(m.name)}<small>${m.ids.length}</small></button>`).join('')}</div><div class="pager"><button type="button" class="pgbtn" data-step="-1" aria-label="Previous games">‹</button><button type="button" class="pgbtn" data-step="1" aria-label="More games">›</button></div></div>
       <div id="cards" class="cards"></div>
       <div id="cupbox"></div>
     </section>
@@ -243,8 +243,8 @@ function renderLobby() {
   </div>`;
   try { if (window.QRCode) new QRCode($('#qr'), { text: joinURL() + '?c=' + code, width: 220, height: 220, colorDark: '#1d2a24', colorLight: '#ffffff' }); else $('#qr').hidden = true; } catch (e) { $('#qr').hidden = true; }
   $('#cards').innerHTML = ORDER.map(id => {
-    const g = GAMES[id], c = CARD[id] || { tag: '', need: '' };
-    return `<article class="gcard" data-g="${id}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
+    const g = GAMES[id], c = CARD[id] || { tag: '', need: '' }, pg = Math.max(0, MENU.findIndex(m => m.ids.includes(id)));
+    return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="gart" aria-hidden="true">${svgIcon(id)}</div><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
   }).join('');
   $('#cards').onclick = e => {
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
@@ -255,10 +255,29 @@ function renderLobby() {
   };
   // a link like tv.html?game=memory (from the Game Closet) points at one game
   const want = new URLSearchParams(location.search).get('game');
-  if (want && /^[a-z]+$/.test(want)) { const c = $(`.gcard[data-g="${want}"]`); if (c) c.classList.add('want'); }
+  if (want && /^[a-z]+$/.test(want)) { const c = $(`.gcard[data-g="${want}"]`); if (c) { c.classList.add('want'); menuPage = +c.dataset.page; } }
+  $('#mtabs').onclick = e => { const b = e.target.closest('[data-pg]'); if (b) showPage(+b.dataset.pg); };
+  for (const b of $$('.pgbtn')) b.onclick = () => showPage(menuPage + +b.dataset.step);
+  showPage(menuPage);
   renderLobbyParts();
   fitURL();
 }
+// the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
+const MENU = [
+  { name: 'Trivia & words', c: '#e2465d', ids: ['trivia', 'survey', 'hang', 'idea'] },
+  { name: 'Party games', c: '#c98a00', ids: ['truths', 'fibs', 'quip', 'doodle'] },
+  { name: 'Cards', c: '#1d8a86', ids: ['piles', 'heaps', 'eights', 'fish'] },
+  { name: 'Team games', c: '#2f7de2', ids: ['dots', 'four'] }
+];
+let menuPage = 0;
+function showPage(i) {
+  menuPage = (i + MENU.length) % MENU.length;
+  for (const c of $$('.gcard[data-page]')) c.hidden = +c.dataset.page !== menuPage;
+  for (const b of $$('.mtab')) { const on = +b.dataset.pg === menuPage; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+}
+document.addEventListener('keydown', e => {
+  if (S && S.game === 'lobby' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) showPage(menuPage + (e.key === 'ArrowRight' ? 1 : -1));
+});
 function renderLobbyParts() {
   if (S.game !== 'lobby' || !$('#lplayers')) return;
   const ps = online();
