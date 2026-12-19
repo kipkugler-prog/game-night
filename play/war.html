@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* War: flip, compare, the higher card takes both, on a deep red felt */
+.felt.wr{background:radial-gradient(ellipse at 50% 42%,#b8433a,#8e2a24 62%,#6c1d19);display:grid;gap:clamp(10px,2.4vw,16px);--cw:clamp(58px,17vw,92px)}
+.wr .side{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wr .side b{font:400 24px/1 'Patrick Hand',cursive;color:#fff}
+.wr .side .tag{color:#ffe1dc}
+.wr button.stack{border:0;padding:0;background:none;cursor:pointer}
+.wr button.stack:disabled{cursor:default}
+.wr button.stack.ok .cd{box-shadow:0 0 0 3px #ffd23f,0 6px 14px -4px rgba(255,210,63,.6)}
+.wr .field{display:grid;gap:10px;justify-items:center;min-height:calc(var(--cw) * 3.1)}
+.wr .line{display:flex;align-items:center;justify-content:center;min-height:calc(var(--cw) * 1.4);position:relative}
+.wr .line .cd+.cd{margin-left:calc(var(--cw) * -.72)}
+.wr .line .cd.up{margin-left:calc(var(--cw) * -.2)!important}
+.wr .banner{font:400 clamp(26px,6vw,36px)/1 'Patrick Hand',cursive;color:#ffd23f;text-shadow:0 2px 0 rgba(0,0,0,.35);min-height:1em;text-align:center}
+.wr .flip{justify-self:center;font:800 20px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:14px;padding:12px 30px;cursor:pointer;box-shadow:0 5px 0 #c99a00;min-width:170px}
+.wr .flip:disabled{opacity:.5;cursor:default}
+.wr .bar{height:10px;border-radius:5px;background:rgba(0,0,0,.25);overflow:hidden}
+.wr .bar i{display:block;height:100%;background:#ffd23f;border-radius:5px;transition:width .3s}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'War', mainWidth: '560px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-war';
+let saved = store.get(K, {});
+let mode = saved.mode === '2p' ? '2p' : 'cpu';
+let len = saved.len === 'full' ? 'full' : 'short';
+let names = saved.names || ['', ''];
+let wins = saved.wins || [0, 0];
+let G = null, T = null, autoT = null, auto = false;
+const SHORT = 40;
+
+$('top').innerHTML = `<div class="scores"><div class="chip" style="--pc:#1f5bd8"><span class="nm" id="n0"></span><b class="sc" id="w0">0</b></div><div class="chip" style="--pc:#d63c2a"><span class="nm" id="n1"></span><b class="sc" id="w1">0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Players</span>${seg('mode', [['cpu', 'vs computer'], ['2p', '2 players']], mode)}</div>
+  <div><span class="lbl">Game length</span>${seg('len', [['short', 'Short', `${SHORT} battles`], ['full', 'Full', 'until one runs out']], len)}</div>
+  <div class="names"><label><span class="lbl" id="lb0">Player 1</span><input id="in0" maxlength="14" autocomplete="off"></label><label id="l1"><span class="lbl">Player 2</span><input id="in1" maxlength="14" autocomplete="off"></label></div>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Each player gets half the deck, face down.', 'Both players flip their top card. The higher card wins both cards. Ace is the highest, 2 is the lowest.', 'If the cards match, it\'s WAR! Each player puts 3 cards face down and flips 1 more. The higher card takes them all.', 'Run out of cards and you lose.', 'Short game: after 40 battles, whoever has more cards wins.', 'Playing two on one device? Each player taps their own pile to flip.'])}`;
+CK.teach({ key: 'war', title: 'War', steps: [
+  { t: 'Split the deck', show: ['back', 'back'], p: 'The deck is shuffled and split in half. Each player gets 26 cards, face down. Don\'t peek!' },
+  { t: 'Flip and compare', show: ['KS*', 'vs', '9H'], p: 'Both players flip their top card at the same time. The higher card wins, and its player takes both cards.' },
+  { t: 'Which card is higher?', show: ['2C', '5D', '10S', 'JH', 'QD', 'KC', 'AS*'], p: '2 is the lowest. Then the numbers go up: 3, 4, all the way to 10. Then Jack, Queen, King, and the Ace is the highest of all!' },
+  { t: 'Same number? WAR!', show: ['7H', '=', '7S', '→', 'back', 'back', 'back', 'JD*'], p: 'If both cards match, it\'s war! Each player puts 3 cards face down, then flips one more. The higher card wins the whole pile.' },
+  { t: 'How to win', p: 'Win every card to win the game. In a <b>Short</b> game, whoever has more cards after 40 battles wins. Tap <b>Flip!</b> each time, or tap <b>Auto</b> to watch the cards fly.' }
+] });
+const nameOf = p => names[p] || (p === 0 ? (mode === 'cpu' ? 'You' : 'Player 1') : (mode === 'cpu' ? 'Computer' : 'Player 2'));
+const save = () => store.set(K, { mode, len, names, wins });
+const val = c => c.r === 1 ? 14 : c.r;
+let VER = window.ClosetVersions ? ClosetVersions.get('war') : 'classic';
+const DOWN = () => VER === 'quick' ? 1 : VER === 'peace' ? 4 : 3, WORD = () => VER === 'peace' ? 'PEACE!' : 'WAR!';
+
+function newGame() {
+  clearTimeout(T); stopAuto();
+  const d = CK.shuffle(CK.deck());
+  G = { decks: [d.slice(0, 26), d.slice(26)], down: [[], []], up: [[], []], flipped: [false, false], busy: false, over: false, n: 0, msg: '' };
+  $('over').hidden = true; $('status').textContent = '';
+  sync(); draw();
+}
+function sync() {
+  $('n0').textContent = nameOf(0); $('n1').textContent = nameOf(1);
+  $('in0').value = names[0]; $('in1').value = names[1]; $('l1').hidden = mode === 'cpu'; $('lb0').textContent = mode === 'cpu' ? 'Your name' : 'Player 1';
+  $('w0').textContent = wins[0]; $('w1').textContent = wins[1];
+}
+
+function flipOne(p) {
+  if (G.over || G.busy || G.flipped[p]) return;
+  if (!G.decks[p].length) return;
+  if (G.war) {
+    const n = Math.min(DOWN(), G.decks[p].length - 1);
+    for (let i = 0; i < n; i++) G.down[p].push(G.decks[p].pop());
+  }
+  G.up[p].push(G.decks[p].pop()); G.flipped[p] = true;
+  draw();
+  if (G.flipped[0] && G.flipped[1]) { G.busy = true; T = setTimeout(resolve, 650); }
+}
+function flipBoth() { if (G.busy || G.over) return; flipOne(0); if (mode === 'cpu' || auto) flipOne(1); }
+
+function resolve() {
+  const a = G.up[0][G.up[0].length - 1], b = G.up[1][G.up[1].length - 1];
+  G.flipped = [false, false];
+  if (val(a) === val(b)) {
+    const out = [0, 1].filter(p => !G.decks[p].length);
+    if (out.length) return endGame(out.length === 2 ? -1 : 1 - out[0], 'ran out of cards in a war');
+    G.war = true; G.msg = WORD(); G.busy = false; draw(); if (auto) autoStep(); return;
+  }
+  const w = (val(a) > val(b)) !== (VER === 'peace') ? 0 : 1;
+  const pot = CK.shuffle([...G.down[0], ...G.down[1], ...G.up[0], ...G.up[1]]);
+  G.msg = `${nameOf(w)} ${w === 0 && mode === 'cpu' && !names[0] ? 'win' : 'wins'} ${pot.length} cards!`;
+  G.war = false; draw();
+  T = setTimeout(() => {
+    G.decks[w].unshift(...pot); G.down = [[], []]; G.up = [[], []]; G.n++; G.busy = false;
+    if (!G.decks[1 - w].length) return endGame(w, 'took every card');
+    if (len === 'short' && G.n >= SHORT) { const c = G.decks.map(x => x.length); return endGame(c[0] === c[1] ? -1 : c[0] > c[1] ? 0 : 1, `${c[0]} to ${c[1]} cards`); }
+    draw(); if (auto) autoStep();
+  }, 900);
+}
+
+function endGame(w, why) {
+  G.over = true; stopAuto(); if (w >= 0) wins[w]++; save(); sync(); draw();
+  $('wt').textContent = w < 0 ? "It's a tie!" : `${nameOf(w)} ${w === 0 && mode === 'cpu' && !names[0] ? 'win' : 'wins'}!`;
+  $('wt').style.color = w === 0 ? '#1d7a46' : '';
+  $('ws').textContent = why.charAt(0).toUpperCase() + why.slice(1) + '.';
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+function autoStep() { clearTimeout(autoT); if (!auto || G.over) return; autoT = setTimeout(() => { if (auto && !G.busy && !G.over) { flipOne(0); flipOne(1); } }, 350); }
+function stopAuto() { auto = false; clearTimeout(autoT); }
+
+function draw() {
+  const pile = p => {
+    const can = !G.over && !G.busy && !G.flipped[p] && G.decks[p].length && (mode === '2p' || p === 0);
+    return `<button class="stack${can ? ' ok' : ''}" data-p="${p}" type="button" aria-label="${esc(nameOf(p))}'s pile, ${G.decks[p].length} cards${can ? ', tap to flip' : ''}"${can ? '' : ' disabled'}>${G.decks[p].length ? CK.html(null) : '<div class="slot"></div>'}<span class="cnt">${G.decks[p].length}</span></button>`;
+  };
+  const line = p => `<div class="line">${G.down[p].map(() => CK.html(null)).join('')}${G.up[p].map((c, i) => CK.html(c, { cls: (i === G.up[p].length - 1 ? 'pop ' : '') + (G.down[p].length && i ? 'up' : '') })).join('')}</div>`;
+  const total = G.decks[0].length + G.down[0].length + G.up[0].length;
+  $('board').innerHTML = `<div class="felt wr">
+    <div class="side"><b>${esc(nameOf(1))}</b>${pile(1)}</div>
+    <div class="field">${line(1)}<div class="banner" aria-live="polite">${esc(G.msg || (G.war ? WORD() : ''))}</div>${line(0)}</div>
+    <div class="side"><b>${esc(nameOf(0))}</b>${pile(0)}</div>
+    <div class="bar" title="Your share of the deck"><i style="width:${Math.round(total / 52 * 100)}%"></i></div>
+    <span class="tag" style="text-align:center;color:#ffe1dc">${len === 'short' ? `Battle ${Math.min(G.n + 1, SHORT)} of ${SHORT}` : `Battle ${G.n + 1}`}</span>
+    <div class="row" style="justify-content:center;gap:10px"><button class="flip" id="flip" type="button"${G.over || G.busy ? ' disabled' : ''}>${G.war ? (VER === 'peace' ? 'Peace! Flip' : 'War! Flip') : 'Flip!'}</button><button class="flip" id="auto" type="button" style="min-width:0;background:#fffdf8;box-shadow:0 5px 0 #c9bfae"${G.over ? ' disabled' : ''}>${auto ? 'Stop' : 'Auto'}</button></div>
+  </div>`;
+  if (!G.busy && !G.war && !G.flipped[0] && !G.flipped[1]) G.msg = G.msg;
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over) return;
+  if (e.target.closest('#auto')) { auto = !auto; if (auto) { G.flipped = G.flipped; autoStep(); } else stopAuto(); draw(); return; }
+  if (e.target.closest('#flip')) { G.msg = ''; flipBoth(); return; }
+  const s = e.target.closest('button.stack'); if (s) { G.msg = ''; if (mode === 'cpu') flipBoth(); else flipOne(+s.dataset.p); }
+});
+addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('button,input,summary')) { e.preventDefault(); if (G && !G.over) { G.msg = ''; flipBoth(); } } });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'war', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = [0, 0]; save(); sync(); });
+for (const p of [0, 1]) $('in' + p).addEventListener('input', e => { names[p] = e.target.value.trim(); save(); sync(); draw(); });
+onSeg('mode', v => { mode = v; press('mode', v); wins = [0, 0]; save(); sync(); newGame(); });
+onSeg('len', v => { len = v; press('len', v); save(); newGame(); });
+
+sync(); newGame();
+window.__war = { get G() { return G; } };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

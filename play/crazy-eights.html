@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crazy Eights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Crazy Eights: match the suit or the number, eights are wild, on green felt */
+.c8{display:grid;gap:clamp(10px,2.2vw,16px)}
+.c8 .opps{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap}
+.c8 .opp{display:grid;justify-items:center;gap:2px;padding:6px 8px 8px;border-radius:12px;border:2px solid transparent;--cw:clamp(26px,6.5vw,38px)}
+.c8 .opp.on{border-color:#ffd23f;background:rgba(255,210,63,.12)}
+.c8 .opp b{font:400 20px/1 'Patrick Hand',cursive;color:#fff}
+.c8 .opp .fan{padding-top:4px;--ov:-.62;max-width:46vw}
+.c8 .mid{display:flex;justify-content:center;align-items:center;gap:clamp(12px,4vw,30px)}
+.c8 .suitnow{display:grid;justify-items:center;gap:4px;font:700 13px Nunito,sans-serif;color:#d6f5e0;min-width:64px}
+.c8 .suitnow svg{width:38px;height:38px;background:#fffdf8;border-radius:50%;padding:6px}
+.c8 .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent}
+.c8 .me.on{border-color:#ffd23f;background:rgba(255,210,63,.1)}
+.c8 .me .fan{flex-wrap:wrap;row-gap:10px;--ov:-.3}
+.c8 .me .lab{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+.c8 .me .lab b{font:400 22px/1 'Patrick Hand',cursive;color:#fff}
+.c8 .pick{position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:rgba(10,40,24,.6);border-radius:14px}
+.c8 .pick>div{background:#fffdf8;color:#1d2330;border-radius:16px;padding:16px;text-align:center;width:min(92%,330px)}
+.c8 .pick h2{font:400 30px/1.1 'Patrick Hand',cursive;margin:0 0 10px}
+.c8 .pick .suits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.c8 .pick button{aspect-ratio:1;border:2px solid #d5dce7;border-radius:12px;background:#fff;cursor:pointer;padding:10px}
+.c8 .pick button:hover,.c8 .pick button:focus-visible{border-color:#1f5bd8}
+.c8 .pick svg{width:100%;height:100%;display:block}
+.c8 .passbtn{justify-self:center;font:800 16px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:12px;padding:10px 22px;cursor:pointer;box-shadow:0 4px 0 #c99a00}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Crazy Eights', mainWidth: '660px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-crazy-eights';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'med';
+let nOpp = [1, 2, 3].includes(saved.nOpp) ? saved.nOpp : 1;
+let myName = saved.name || 'You';
+let wins = saved.wins || {};
+const CPU = ['Robo Rita', 'Captain Cog', 'Bolt'];
+const SUITW = ['Spades', 'Hearts', 'Diamonds', 'Clubs'];
+let G = null, T = null, busy = false;
+
+$('top').innerHTML = `<div class="stat"><div><small>Your wins</small><b id="w0">0</b></div><div><small>Computer wins</small><b id="w1">0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer players</span>${seg('opp', [[1, '1'], [2, '2'], [3, '3']], nOpp)}</div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Play a card that matches the top card by suit (like hearts) or by number (like a 5).', 'Eights are wild! Play an 8 any time and pick the new suit.', 'No card that fits? Tap the draw pile to draw. Keep drawing until you get one you can play.', 'If the draw pile runs out, the played cards get shuffled into a new draw pile.', 'The first player to get rid of every card wins.'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+CK.teach({ key: 'crazy-eights', title: 'Crazy Eights', steps: [
+  { t: 'Get rid of all your cards', show: ['4S', '9H', 'JD', '8C', '2H'], p: 'Everyone gets a hand of cards. Take turns playing one card on the pile in the middle. The first player with no cards left wins!' },
+  { t: 'Match the suit…', show: ['5H', '→', 'KH*'], p: 'Your card can match the top card\'s suit. If the top card is a heart, you can play any heart.' },
+  { t: '…or match the number', show: ['5H', '→', '5C*'], p: 'Or it can match the number. A 5 can go on any 5, even a different suit. Cards you can play glow green.' },
+  { t: 'Eights are wild!', show: ['5H', '→', '8S*', '→', 'new suit!'], p: 'An 8 can go on anything. When you play one, you get to pick the new suit, and everyone has to follow it. Save your 8s for when you\'re stuck!' },
+  { t: 'Nothing fits? Draw', show: ['5H', '→', '9C', 'X', 'back*'], p: 'If none of your cards match, tap the draw pile. Keep drawing one at a time until you get a card you can play.' },
+  { t: 'Ready?', p: 'You can play against 1, 2 or 3 computers. Try <b>Easy</b> first. Open this lesson again any time with the Teach me button.' }
+] });
+const key = () => nOpp + lvl;
+const save = () => store.set(K, { lvl, nOpp, name: myName, wins });
+
+const top = () => G.pile[G.pile.length - 1];
+let VER = window.ClosetVersions ? ClosetVersions.get('crazy-eights') : 'classic';
+const nxt = (p, k = 1) => { const n = G.hands.length; return ((p + G.dir * k) % n + n) % n; };
+const legal = c => c.r === 8 || c.s === G.suit || c.r === top().r;
+const nameOf = p => p === 0 ? (myName || 'You') : CPU[p - 1];
+
+function newGame() {
+  clearTimeout(T); busy = false;
+  const d = CK.shuffle(CK.deck()), n = nOpp + 1, hand = n === 2 ? 7 : 5;
+  G = { hands: Array.from({ length: n }, () => d.splice(0, hand)), deck: d, pile: [], suit: 0, turn: 0, over: false, picking: false, drew: 0, msg: '', dir: 1, ver: VER };
+  let i = G.deck.findIndex(c => c.r !== 8); G.pile.push(G.deck.splice(i, 1)[0]); G.suit = top().s;
+  G.turn = Math.floor(Math.random() * n);
+  $('over').hidden = true;
+  say(G.turn === 0 ? 'You go first!' : `${nameOf(G.turn)} goes first.`);
+  draw(); next();
+}
+function say(m) { $('status').textContent = m; }
+
+function refillDeck() {
+  if (G.deck.length || G.pile.length < 2) return;
+  const t = G.pile.pop(); G.deck = CK.shuffle(G.pile); G.pile = [t];
+  say('Shuffling the played cards into a new draw pile.');
+}
+function drawOne(p) { refillDeck(); if (!G.deck.length) return null; const c = G.deck.pop(); G.hands[p].push(c); return c; }
+
+function playCard(p, i, suit) {
+  const c = G.hands[p].splice(i, 1)[0]; G.pile.push(c); G.suit = c.r === 8 ? suit : c.s; G.drew = 0;
+  const who = p === 0 ? 'You' : nameOf(p);
+  let step = 1, extra = '';
+  if (G.ver === 'action' && c.r !== 8 && G.hands[p].length) {
+    const n = G.hands.length, v = nxt(p), vw = v === 0 ? 'You' : nameOf(v);
+    if (c.r === 2) { drawOne(v); drawOne(v); step = 2; extra = ` ${vw} ${v === 0 ? 'draw' : 'draws'} 2 and ${v === 0 ? 'miss' : 'misses'} a turn!`; }
+    else if (c.r === 12) { step = 2; extra = ` ${vw} ${v === 0 ? 'are' : 'is'} skipped!`; }
+    else if (c.r === 1) { if (n === 2) { step = 2; extra = ` Reverse! ${who} ${p === 0 ? 'go' : 'goes'} again.`; } else { G.dir = -G.dir; extra = ' Reverse! Play turns around.'; } }
+  }
+  say((c.r === 8 ? `${who} played a crazy 8! Now it's ${SUITW[G.suit].toLowerCase()}.` : `${who} played the ${CK.label(c)}.`) + extra);
+  if (!G.hands[p].length) { G.over = true; const k = key(); wins[k] = wins[k] || [0, 0]; wins[k][p === 0 ? 0 : 1]++; save(); draw(); setTimeout(() => end(p), 500); return; }
+  G.turn = nxt(p, step); draw(); next();
+}
+
+function end(p) {
+  $('wt').textContent = p === 0 ? 'You win!' : `${nameOf(p)} wins`;
+  $('wt').style.color = p === 0 ? '#1d7a46' : '';
+  $('ws').textContent = p === 0 ? 'You got rid of every card!' : `You had ${G.hands[0].length} card${G.hands[0].length === 1 ? '' : 's'} left.`;
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+function cpuPick(h) {
+  const cnt = [0, 0, 0, 0]; h.forEach(c => { if (c.r !== 8) cnt[c.s]++; });
+  return cnt.indexOf(Math.max(...cnt));
+}
+function cpuMove(p) {
+  const h = G.hands[p], ok = h.map((c, i) => [c, i]).filter(([c]) => legal(c));
+  if (!ok.length) return null;
+  if (lvl === 'easy') { const [c, i] = ok[Math.floor(Math.random() * ok.length)]; return [i, c.r === 8 ? Math.floor(Math.random() * 4) : 0]; }
+  const plain = ok.filter(([c]) => c.r !== 8);
+  if (plain.length) {
+    const cnt = [0, 0, 0, 0]; h.forEach(c => cnt[c.s]++);
+    if (lvl === 'hard') {
+      const nextN = G.hands[nxt(p)].length;
+      plain.sort((a, b) => cnt[b[0].s] - cnt[a[0].s] || b[0].r - a[0].r);
+      if (nextN <= 2) { const sw = plain.find(([c]) => c.s !== G.suit); if (sw) return [sw[1], 0]; }
+    } else plain.sort(() => Math.random() - .5);
+    return [plain[0][1], 0];
+  }
+  const rest = h.filter((_, j) => j !== ok[0][1]);
+  return [ok[0][1], cpuPick(rest.length ? rest : h)];
+}
+
+function next() {
+  draw();
+  if (G.over) return;
+  const p = G.turn;
+  if (p === 0) {
+    if (!G.hands[0].some(legal) && !G.deck.length && G.pile.length < 2) { say('No cards to draw. You pass.'); G.turn = nxt(0); T = setTimeout(next, 1100); }
+    return;
+  }
+  busy = true;
+  T = setTimeout(function step() {
+    if (G.over) return;
+    const m = cpuMove(p);
+    if (m) {
+      busy = false;
+      const el = $('board').querySelector(`.opp[data-p="${p}"] .cd:last-child`);
+      const c = G.hands[p][m[0]];
+      CK.fly(el, $('board').querySelector('.discard'), c, 320).then(() => playCard(p, m[0], m[1]));
+      return;
+    }
+    const got = G.ver === 'drawone' && G.drew >= 1 ? null : drawOne(p);
+    if (!got) { busy = false; G.drew = 0; say(G.ver === 'drawone' && G.hands[p].length ? `${nameOf(p)} drew one card and can't play. Pass!` : `${nameOf(p)} can't play and there's nothing to draw. Pass!`); G.turn = nxt(p); T = setTimeout(next, 900); return; }
+    G.drew++; say(`${nameOf(p)} draws${G.drew > 1 ? ' again' : ''}…`); draw();
+    T = setTimeout(step, 450);
+  }, 950);
+}
+
+const suitSVG = s => `<svg viewBox="0 0 100 100" aria-hidden="true">${CK.suit(s, 50, 50, 84)}</svg>`;
+function draw() {
+  const n = G.hands.length, mine = G.hands[0], myTurn = G.turn === 0 && !G.over;
+  const canAny = mine.some(legal);
+  $('board').innerHTML = `<div class="felt c8">
+    <div class="opps">${G.hands.slice(1).map((h, k) => `<div class="opp${G.turn === k + 1 && !G.over ? ' on' : ''}" data-p="${k + 1}"><b>${CPU[k]}</b><div class="fan">${h.map(() => CK.html(null)).join('')}</div><span class="tag">${h.length} card${h.length === 1 ? '' : 's'}</span></div>`).join('')}</div>
+    <div class="mid">
+      <div class="stack drawp">${G.deck.length ? CK.html(null, { btn: true, label: `Draw pile, ${G.deck.length} cards`, cls: myTurn && !canAny ? 'ok' : '', attrs: myTurn ? '' : ' disabled' }) + `<span class="cnt">${G.deck.length}</span>` : '<div class="slot">∅</div>'}</div>
+      <div class="stack discard">${CK.html(top(), { cls: 'pop' })}</div>
+      <div class="suitnow">${suitSVG(G.suit)}<span>${SUITW[G.suit]}</span></div>
+    </div>
+    <div class="me${myTurn ? ' on' : ''}"><div class="lab"><b>${esc(myName || 'You')}</b><span class="tag">${myTurn ? (canAny ? 'Your turn: play a card' : G.ver === 'drawone' && G.drew >= 1 ? 'No luck. Tap Pass' : 'Your turn: tap the draw pile') : `${nameOf(G.turn)}'s turn`}</span></div>
+      <div class="fan">${mine.map((c, i) => CK.html(c, { btn: true, cls: myTurn && legal(c) ? 'ok' : '', attrs: ` data-i="${i}"${myTurn ? '' : ' disabled'}` })).join('')}</div></div>
+    ${myTurn && !canAny && ((!G.deck.length && G.pile.length < 2) || (G.ver === 'drawone' && G.drew >= 1)) ? '<button class="passbtn" id="pass" type="button">Pass</button>' : ''}
+    ${G.picking !== false ? `<div class="pick"><div><h2>Pick the new suit</h2><div class="suits">${[0, 1, 2, 3].map(s => `<button type="button" data-s="${s}" aria-label="${SUITW[s]}">${suitSVG(s)}</button>`).join('')}</div></div></div>` : ''}
+  </div>`;
+  const w = wins[key()] || [0, 0]; $('w0').textContent = w[0]; $('w1').textContent = w[1];
+  if (G.picking !== false) $('board').querySelector('.pick button').focus({ preventScroll: true });
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over) return;
+  const s = e.target.closest('[data-s]');
+  if (s && G.picking !== false) { const i = G.picking; G.picking = false; playCard(0, i, +s.dataset.s); return; }
+  if (G.turn !== 0 || busy || G.picking !== false) return;
+  if (e.target.closest('#pass')) { say('You pass.'); G.drew = 0; G.turn = nxt(0); next(); return; }
+  if (e.target.closest('.drawp .cd')) {
+    if (G.hands[0].some(legal)) { say('You have a card that fits! Look for the glowing ones.'); return; }
+    if (G.ver === 'drawone' && G.drew >= 1) { say('In Draw One you only draw one card. Tap Pass.'); return; }
+    const c = drawOne(0); if (!c) { draw(); return; }
+    G.drew++;
+    say(legal(c) ? `You drew the ${CK.label(c)}. You can play it!` : `You drew the ${CK.label(c)}.`); draw(); return;
+  }
+  const b = e.target.closest('.me [data-i]'); if (!b) return;
+  const i = +b.dataset.i, c = G.hands[0][i];
+  if (!legal(c)) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); say(`That doesn't match. Play ${SUITW[G.suit].toLowerCase()}, a ${CK.RANKS[top().r]}, or an 8.`); return; }
+  if (c.r === 8) { G.picking = i; draw(); return; }
+  playCard(0, i);
+});
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'crazy-eights', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+onSeg('opp', v => { nOpp = +v; press('opp', v); save(); newGame(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); draw(); });
+
+newGame();
+window.__c8 = { get G() { return G; }, playCard, next };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

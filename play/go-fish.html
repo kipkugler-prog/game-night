@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go Fish</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Go Fish: ask for a number, collect all four to make a set, on a sea-blue felt */
+.gf .felt,.felt.gf{background:radial-gradient(ellipse at 50% 38%,#2c8fb8,#1c6c95 62%,#13506f)}
+.gf{display:grid;gap:clamp(10px,2.2vw,16px)}
+.gf .opps{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap}
+.gf .opp{display:grid;justify-items:center;gap:3px;padding:6px 10px 8px;border-radius:12px;border:2px solid transparent;--cw:clamp(26px,6.5vw,38px);background:none;color:inherit;font:inherit}
+button.opp{cursor:pointer;border-style:dashed;border-color:rgba(255,255,255,.55)}
+button.opp:hover,button.opp:focus-visible{background:rgba(255,255,255,.12);outline:none;border-color:#ffd23f}
+.gf .opp.on{border-color:#ffd23f;border-style:solid;background:rgba(255,210,63,.12)}
+.gf .opp b{font:400 20px/1 'Patrick Hand',cursive;color:#fff}
+.gf .opp .fan{padding-top:4px;--ov:-.62}
+.gf .books{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:22px}
+.gf .bk{font:800 12px/20px Nunito,sans-serif;background:#fffdf8;color:#1d2330;border-radius:5px;padding:0 6px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.gf .mid{display:flex;justify-content:center;align-items:center;gap:16px}
+.gf .pond{display:grid;justify-items:center;gap:6px}
+.gf .pond .stack{transform:rotate(-4deg)}
+.gf .bubble{max-width:300px;background:#fffdf8;color:#1d2330;border-radius:16px;padding:10px 14px;font:400 22px/1.15 'Patrick Hand',cursive;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.2);position:relative}
+.gf .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent}
+.gf .me.on{border-color:#ffd23f;background:rgba(255,210,63,.1)}
+.gf .me .fan{flex-wrap:wrap;row-gap:10px;--ov:-.3}
+.gf .me .lab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px}
+.gf .me .lab b{font:400 22px/1 'Patrick Hand',cursive;color:#fff}
+.gf .tag{color:#d8f0fb}
+.gf .gap1{margin-left:calc(var(--cw) * .12)!important}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Go Fish', mainWidth: '660px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-go-fish';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'easy';
+let nOpp = [1, 2, 3].includes(saved.nOpp) ? saved.nOpp : 1;
+let myName = saved.name || 'You';
+let wins = saved.wins || {};
+const CPU = ['Finn', 'Shelly', 'Captain Cod'];
+const { RANKS, RPLURAL } = CK;
+let G = null, T = null;
+
+$('top').innerHTML = `<div class="stat"><div><small>Your wins</small><b id="w0">0</b></div><div><small>Computer wins</small><b id="w1">0</b></div><div><small>Your sets</small><b id="bk">0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer players</span>${seg('opp', [[1, '1'], [2, '2'], [3, '3']], nOpp)}</div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['On your turn, tap a card to ask for that number. With more than one computer, then tap who to ask.', 'If they have any, they hand them all over and you go again.', 'If not, they say "Go fish!" and you draw a card from the pond. Fish up the number you asked for and you go again.', 'Collect all four of a number to make a set. Sets go down on the table.', 'When all 13 sets are made, the player with the most sets wins.', 'Hard computers remember what everyone asked for. Easy ones forget!'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+CK.teach({ key: 'go-fish', title: 'Go Fish', steps: [
+  { t: 'Collect sets of four', show: ['7H', '7S', '7D', '7C'], p: 'A set is all four cards of the same number, like four 7s. The player who collects the most sets wins.' },
+  { t: 'Ask for a number', show: ['7H*', '→', '"Any 7s?"'], p: 'On your turn, tap a card in your hand to ask for that number. You can only ask for numbers you already have. With more than one computer, tap who you want to ask.' },
+  { t: 'They have it? Go again!', show: ['back', '→', '7S', '7D'], p: 'If they have any, they hand over all of them, and you get another turn.' },
+  { t: 'Go fish!', show: ['back*', '→', '?'], p: 'If they don\'t have any, they say "Go fish!" and you draw a card from the pond. If you fish up the number you asked for, you go again!' },
+  { t: 'Sets go down', show: ['QH', 'QS', 'QD', 'QC', '✓'], p: 'When you get all four of a number, they go down on the table as a set. When all 13 sets are made, the most sets wins.' },
+  { t: 'A sneaky tip', p: 'Listen to what the computers ask for! If Finn asks for 9s, Finn has a 9. Ask Finn for it on your turn. Start with an <b>Easy</b> computer.' }
+] });
+const key = () => nOpp + lvl;
+const save = () => store.set(K, { lvl, nOpp, name: myName, wins });
+const nameOf = p => p === 0 ? (myName || 'You') : CPU[p - 1];
+const sortHand = h => h.sort((a, b) => a.r - b.r || a.s - b.s);
+const has = (p, r) => G.hands[p].some(c => c.r === r);
+
+let VER = window.ClosetVersions ? ClosetVersions.get('go-fish') : 'fours';
+const PAIRS = () => G.ver === 'pairs', ALL = () => PAIRS() ? 26 : 13;
+function newGame() {
+  clearTimeout(T);
+  const d = CK.shuffle(CK.deck()), n = nOpp + 1, sz = n === 2 ? 7 : 5;
+  G = { hands: Array.from({ length: n }, () => d.splice(0, sz)), deck: d, books: Array.from({ length: n }, () => []), turn: 0, over: false, sel: null, know: Array.from({ length: n }, () => new Set()), bub: '', busy: false, ver: VER };
+  for (let p = 0; p < n; p++) { sortHand(G.hands[p]); checkBooks(p, true); }
+  $('over').hidden = true;
+  G.bub = 'Pick a card to ask for that number.';
+  draw(); turn();
+}
+
+function checkBooks(p, quiet) {
+  const cnt = {}; G.hands[p].forEach(c => cnt[c.r] = (cnt[c.r] || 0) + 1);
+  if (PAIRS()) {
+    for (const r in cnt) for (let left = cnt[r]; left >= 2; left -= 2) {
+      let n = 0; G.hands[p] = G.hands[p].filter(c => c.r !== +r || ++n > 2); G.books[p].push(+r);
+      if (!G.hands[p].some(c => c.r === +r)) G.know.forEach(s => s.delete(p + ':' + r));
+      if (!quiet) G.bub += ` ${p === 0 ? 'You' : nameOf(p)} made a pair of ${RPLURAL[r]}!`;
+    }
+    return;
+  }
+  for (const r in cnt) if (cnt[r] === 4) {
+    G.hands[p] = G.hands[p].filter(c => c.r !== +r); G.books[p].push(+r);
+    G.know.forEach(s => s.delete(p + ':' + r));
+    if (!quiet) G.bub += ` ${p === 0 ? 'You' : nameOf(p)} made a set of ${RPLURAL[r]}!`;
+  }
+}
+function fish(p) { if (!G.deck.length) return null; const c = G.deck.pop(); G.hands[p].push(c); sortHand(G.hands[p]); return c; }
+
+function ask(p, q, r) {
+  const who = p === 0 ? 'You' : nameOf(p), them = q === 0 ? 'you' : nameOf(q);
+  G.know.forEach((s, k) => { if (k !== p) s.add(p + ':' + r); });
+  let line = `${who} asked ${them}: "Any ${RPLURAL[r]}?" `;
+  const got = G.hands[q].filter(c => c.r === r);
+  let again = false;
+  if (got.length) {
+    G.hands[q] = G.hands[q].filter(c => c.r !== r); G.hands[p].push(...got); sortHand(G.hands[p]);
+    G.know.forEach(s => s.delete(q + ':' + r));
+    line += `${q === 0 ? 'You' : nameOf(q)} handed over ${got.length}. ${p === 0 ? 'Go again!' : ''}`; again = true;
+  } else {
+    const c = fish(p);
+    line += `"Go fish!"`;
+    if (c && c.r === r) { line += ` ${p === 0 ? `You fished up the ${CK.label(c)}! Go again!` : `${who} fished up the one they wanted!`}`; again = true; }
+    else if (c && p === 0) line += ` You drew the ${CK.label(c)}.`;
+    else if (!c) line += ' The pond is empty.';
+  }
+  G.bub = line; checkBooks(p);
+  if (G.books.flat().length === ALL()) { finish(); return; }
+  if (!again) G.turn = (p + 1) % G.hands.length;
+  G.sel = null; draw(); T = setTimeout(turn, p === 0 ? 300 : 900);
+}
+
+function turn() {
+  if (G.over) return;
+  const p = G.turn;
+  if (!G.hands[p].length) {
+    const c = fish(p);
+    if (!c) { G.turn = (p + 1) % G.hands.length; draw(); T = setTimeout(turn, 200); return; }
+    G.bub = `${p === 0 ? 'You have' : nameOf(p) + ' has'} no cards, so ${p === 0 ? 'you draw' : 'they draw'} one from the pond.`;
+    checkBooks(p); if (G.books.flat().length === ALL()) { finish(); return; }
+    draw();
+  }
+  if (p === 0) { draw(); return; }
+  G.busy = true; draw();
+  T = setTimeout(() => {
+    G.busy = false;
+    const [q, r] = cpuChoice(p); ask(p, q, r);
+  }, 1100);
+}
+
+function cpuChoice(p) {
+  const others = G.hands.map((_, i) => i).filter(i => i !== p && G.hands[i].length);
+  const mine = [...new Set(G.hands[p].map(c => c.r))];
+  if (!others.length) return [(p + 1) % G.hands.length, mine[0]];
+  if (lvl !== 'easy') {
+    const hits = [];
+    for (const r of mine) for (const q of others) if (G.know[p].has(q + ':' + r) && (lvl === 'hard' || Math.random() < .55)) hits.push([q, r]);
+    if (hits.length) return hits[Math.floor(Math.random() * hits.length)];
+    if (lvl === 'hard') { const cnt = {}; G.hands[p].forEach(c => cnt[c.r] = (cnt[c.r] || 0) + 1); mine.sort((a, b) => cnt[b] - cnt[a]); return [others[Math.floor(Math.random() * others.length)], mine[0]]; }
+  }
+  return [others[Math.floor(Math.random() * others.length)], mine[Math.floor(Math.random() * mine.length)]];
+}
+
+function finish() {
+  G.over = true; const n = G.books.map(b => b.length), best = Math.max(...n), top = n.map((v, i) => v === best ? i : -1).filter(i => i >= 0);
+  const k = key(); wins[k] = wins[k] || [0, 0];
+  if (top.includes(0)) wins[k][0]++; if (top.some(i => i > 0)) wins[k][1]++; save(); draw();
+  setTimeout(() => {
+    $('wt').textContent = top.length > 1 ? "It's a tie!" : top[0] === 0 ? 'You win!' : `${nameOf(top[0])} wins`;
+    $('wt').style.color = top[0] === 0 && top.length === 1 ? '#1d7a46' : '';
+    $('ws').textContent = G.books.map((b, i) => `${i === 0 ? 'You' : nameOf(i)}: ${b.length}`).join('  ·  ') + (PAIRS() ? ' pairs' : ' sets');
+    $('again').textContent = 'Play again'; $('over').hidden = false;
+  }, 600);
+}
+
+function draw() {
+  const myTurn = G.turn === 0 && !G.over, pickOpp = myTurn && G.sel != null && G.hands.length > 2;
+  const opps = G.hands.slice(1).map((h, k) => {
+    const p = k + 1, tagName = pickOpp && h.length ? 'button' : 'div';
+    return `<${tagName} class="opp${G.turn === p && !G.over ? ' on' : ''}" data-p="${p}"${tagName === 'button' ? ` type="button" aria-label="Ask ${CPU[k]}"` : ''}><b>${CPU[k]}</b><div class="fan">${h.map(() => CK.html(null)).join('')}</div><span class="tag">${h.length} card${h.length === 1 ? '' : 's'}</span><div class="books">${G.books[p].map(r => `<span class="bk">${RANKS[r]}</span>`).join('')}</div></${tagName}>`;
+  }).join('');
+  let prev = null;
+  const hand = G.hands[0].map((c, i) => { const g = prev !== null && prev !== c.r; prev = c.r; return CK.html(c, { btn: true, cls: (G.sel === c.r ? 'sel' : '') + (g ? ' gap1' : ''), attrs: ` data-r="${c.r}"${myTurn ? '' : ' disabled'}` }); }).join('');
+  const hint = !myTurn ? (G.over ? 'Game over' : `${nameOf(G.turn)} is thinking…`) : pickOpp ? `Now tap who to ask for ${RPLURAL[G.sel]}` : 'Your turn: tap a card to ask for it';
+  $('board').innerHTML = `<div class="felt gf">
+    <div class="opps">${opps}</div>
+    <div class="mid"><div class="pond"><div class="stack">${G.deck.length ? CK.html(null) + `<span class="cnt">${G.deck.length}</span>` : '<div class="slot"></div>'}</div><span class="tag">The pond</span></div>
+      <div class="bubble" aria-live="polite">${esc(G.bub)}</div></div>
+    <div class="me${myTurn ? ' on' : ''}"><div class="lab"><b>${esc(myName || 'You')}</b><span class="tag">${hint}</span></div>
+      <div class="fan">${hand || '<span class="tag">No cards</span>'}</div>
+      <div class="books" style="margin-top:8px">${G.books[0].map(r => `<span class="bk">${RANKS[r]}</span>`).join('')}</div></div>
+  </div>`;
+  const w = wins[key()] || [0, 0]; $('w0').textContent = w[0]; $('w1').textContent = w[1]; $('bk').textContent = G.books[0].length; $('bk').previousElementSibling.textContent = PAIRS() ? 'Your pairs' : 'Your sets';
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over || G.turn !== 0) return;
+  const o = e.target.closest('button.opp');
+  if (o && G.sel != null) { ask(0, +o.dataset.p, G.sel); return; }
+  const b = e.target.closest('.me [data-r]'); if (!b) return;
+  const r = +b.dataset.r;
+  const others = G.hands.map((_, i) => i).filter(i => i > 0 && G.hands[i].length);
+  if (others.length === 1) { ask(0, others[0], r); return; }
+  if (!others.length) { G.bub = 'Nobody else has cards left.'; draw(); return; }
+  G.sel = G.sel === r ? null : r; draw();
+});
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'go-fish', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+onSeg('opp', v => { nOpp = +v; press('opp', v); save(); newGame(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); });
+
+newGame();
+window.__gf = { get G() { return G; }, ask };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

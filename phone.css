@@ -327,3 +327,7 @@ body.phone:has(#jf) .hostlink{display:flex}
 .hhphone button.hcard{padding:4%;cursor:pointer}
 .hhshout{justify-self:center;font:700 30px var(--fd);background:#ffd23f;color:#7a1d17;border:3px solid #fffaf0;border-radius:999px;padding:8px 36px;box-shadow:0 5px 0 #b07f00;animation:hhpulse 1s infinite}
 @keyframes hhpulse{50%{transform:scale(1.07)}}
+
+.jmore{display:grid;gap:10px;margin-top:16px}
+.jmore a{display:block;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:inherit;text-decoration:none}
+.jmore b{display:block;font-size:1.05rem;color:var(--pop,#ffd23f)}.jmore span{display:block;font-size:.9rem;opacity:.85;margin-top:2px}

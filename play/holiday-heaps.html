@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holiday Heaps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Holiday Heaps: a real-time race. Swap cards with the middle to make 6 piles of 4 matching Christmas things. Snowy pine felt. */
+.felt.hh{position:relative;overflow:hidden;background:
+  radial-gradient(circle at 12% 18%,rgba(255,255,255,.16) 0 2px,transparent 3px) 0 0/46px 46px,
+  radial-gradient(circle at 70% 60%,rgba(255,255,255,.12) 0 1.6px,transparent 2.6px) 0 0/34px 34px,
+  radial-gradient(ellipse at 50% 35%,#1f7a4d,#155f3b 60%,#0e4529);display:grid;gap:clamp(10px,2.2vw,16px);border:6px solid #b8302a;box-shadow:inset 0 0 0 3px #f6e7c8}
+.hh .hc{--w:var(--cw,64px);width:var(--w);aspect-ratio:5/7;border-radius:calc(var(--w) * .12);background:#fffaf0;border:2px solid #3a2a2a;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:4%;box-shadow:0 3px 6px rgba(0,0,0,.3);position:relative;box-sizing:border-box}
+.hh .hc svg{width:94%;height:auto}
+.hh .hc small{font:800 calc(var(--w) * .118)/1.05 Nunito,sans-serif;color:#3a2a2a;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:-.02em}
+.hh .hc.back{background:repeating-linear-gradient(45deg,#c8352d 0 8px,#d8463c 8px 16px);border-color:#fffaf0;box-shadow:0 0 0 2px #3a2a2a,0 3px 6px rgba(0,0,0,.3)}
+.hh .hc.back::after{content:'❄';position:absolute;inset:0;display:grid;place-items:center;color:#fffaf0;font-size:calc(var(--w) * .45)}
+.hh button.hc{cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+.hh button.hc:disabled{cursor:default}
+.hh .hc.sel{outline:4px solid #ffd23f;outline-offset:2px;transform:translateY(-6px)}
+.hh .hc.want{box-shadow:0 0 0 4px #8ff0b4,0 4px 14px rgba(143,240,180,.7)}
+.hh .hc.pop{animation:hhpop .35s}
+@keyframes hhpop{from{transform:scale(.7)}to{transform:scale(1)}}
+.hh .lab{font:400 22px/1 'Patrick Hand',cursive;color:#fff;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.hh .tag{font:700 13px Nunito,sans-serif;color:#e8fff1;background:rgba(0,0,0,.25);padding:3px 10px;border-radius:999px}
+.hh .opps{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap}
+.hh .opp{display:grid;justify-items:center;gap:4px;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.16)}
+.hh .opp b{font:400 19px/1 'Patrick Hand',cursive;color:#fff}
+.hh .mini{display:flex;gap:4px;--cw:clamp(22px,5vw,30px)}
+.hh .mini .hc{padding:2px;border-width:1.5px}
+.hh .mini .hc.up{transform:translateY(-5px)}
+.hh .mid{display:grid;justify-items:center;gap:6px}
+.hh .midrow{display:grid;grid-template-columns:repeat(4,auto);gap:clamp(8px,2.4vw,16px);justify-content:center;--cw:clamp(58px,16vw,92px)}
+.hh .midrow.eight{--cw:clamp(50px,13vw,78px)}
+.hh .hand{display:flex;gap:clamp(6px,2vw,14px);justify-content:center;min-height:calc(clamp(58px,16vw,92px) * 1.4 + 8px);--cw:clamp(58px,16vw,92px);align-items:center}
+.hh .hand .hint{font:400 20px 'Patrick Hand',cursive;color:#e8fff1;opacity:.9;text-align:center;max-width:300px}
+.hh .mine{display:grid;grid-template-columns:repeat(6,auto);gap:clamp(6px,2vw,14px);justify-content:center;--cw:clamp(40px,11vw,62px)}
+.hh .mine .hc.held{transform:translateY(-8px);outline:4px solid #ffd23f;outline-offset:2px}
+.hh .mine .hc.done{background:#fff6d6;border-color:#c99a00}
+.hh .mine .hc.done::before{content:'✓';position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:#2f9a55;color:#fff;font:800 14px/22px Nunito,sans-serif;text-align:center;border:2px solid #fff}
+.hh .say{min-height:1.6em;text-align:center;font:700 15px Nunito,sans-serif;color:#fff;margin:0}
+.hh .shout{justify-self:center;font:700 30px 'Mountains of Christmas','Patrick Hand',cursive;background:#ffd23f;color:#7a1d17;border:3px solid #fffaf0;border-radius:999px;padding:6px 30px;box-shadow:0 5px 0 #b07f00;cursor:pointer;min-height:52px;animation:hhpulse 1s infinite}
+@keyframes hhpulse{50%{transform:scale(1.08)}}
+.hh .cd{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,40,24,.55);z-index:5;font:700 clamp(70px,22vw,140px)/1 'Mountains of Christmas','Patrick Hand',cursive;color:#ffd23f;text-shadow:0 4px 0 #7a1d17}
+.hh .paused{position:absolute;inset:auto 0 0 0;text-align:center;font:800 13px Nunito,sans-serif;color:#ffd23f}
+.hh h3{margin:0;font:700 26px/1 'Mountains of Christmas','Patrick Hand',cursive;color:#ffd23f;text-align:center}
+.sw{display:flex;align-items:center;gap:10px;font:700 15px Nunito,sans-serif;cursor:pointer}
+.sw input{width:22px;height:22px}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script src="holiday-heaps-art.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Holiday Heaps', mainWidth: '680px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const { ITEMS, COLORS, CNAMES } = window.HEAPS;
+const K = 'closet-holiday-heaps';
+let saved = store.get(K, {});
+let nCpu = [1, 2, 3].includes(saved.nCpu) ? saved.nCpu : 1;
+let speed = ['slow', 'med', 'fast'].includes(saved.speed) ? saved.speed : 'slow';
+let names = saved.names !== false;
+let wins = saved.wins || {};
+let VER = window.ClosetVersions ? ClosetVersions.get('holiday-heaps') : 'classic';
+const SPEED = { slow: 1700, med: 1050, fast: 650 };
+const CPUN = ['Sugarplum', 'Jingle Jo', 'Cocoa Cole'];
+const GOAL = 6;
+const save = () => store.set(K, { nCpu, speed, names, wins });
+let G = null, timers = [], teachOpen = false;
+
+/* ---------- cards ---------- */
+const cardSvg = c => `<svg viewBox="0 0 100 100" aria-hidden="true">${ITEMS[c.it][2](COLORS[c.co])}</svg>`;
+const cname = c => `${CNAMES[c.co]} ${ITEMS[c.it][1].toLowerCase()}`;
+function cardHtml(c, o = {}) {
+  const tag = o.btn ? 'button' : 'div';
+  const cls = 'hc' + (o.cls ? ' ' + o.cls : '');
+  if (!c) return `<${tag} class="${cls} back"${o.btn ? ` type="button"` : ''}${o.attrs || ''}${o.label ? ` aria-label="${esc(o.label)}"` : ' aria-hidden="true"'}></${tag}>`;
+  return `<${tag} class="${cls}"${o.btn ? ` type="button" aria-label="${esc(o.label || cname(c))}"` : ` title="${esc(cname(c))}"`}${o.attrs || ''}>${cardSvg(c)}${names && !o.tiny ? `<small>${esc(ITEMS[c.it][1])}</small>` : ''}</${tag}>`;
+}
+
+/* ---------- setup ---------- */
+function newGame() {
+  stopAll();
+  const n = nCpu + 1, chaos = VER === 'chaos';
+  const sets = n * GOAL + 1 + (chaos ? 1 : 0);
+  const pick = CK.shuffle(ITEMS.map((_, i) => i)).slice(0, sets);
+  let id = 0;
+  const deck = CK.shuffle(pick.flatMap(it => [0, 1, 2, 3].map(co => ({ it, co, id: id++ }))));
+  const players = Array.from({ length: n }, (_, p) => ({ name: p ? CPUN[p - 1] : 'You', piles: Array.from({ length: GOAL }, () => deck.splice(0, 4)), done: Array(GOAL).fill(false), held: -1, ready: false, target: -1 }));
+  G = { n, ver: VER, players, center: deck, over: false, live: false, sel: null, msg: '', count: 3, gen: (G ? G.gen : 0) + 1 };
+  // make sure nobody starts with a finished pile
+  players.forEach(P => P.piles.forEach((pl, i) => { if (full(pl)) { const k = G.center.findIndex(c => c.it !== pl[0].it); [pl[3], G.center[k]] = [G.center[k], pl[3]]; } }));
+  $('over').hidden = true;
+  draw();
+  countdown();
+}
+const full = pl => pl.every(c => c.it === pl[0].it);
+const doneCount = P => P.done.filter(Boolean).length;
+function stopAll() { timers.forEach(clearTimeout); timers = []; }
+function later(fn, ms) { const g = G.gen; const t = setTimeout(() => { timers = timers.filter(x => x !== t); if (G && G.gen === g) fn(); }, ms); timers.push(t); }
+
+function countdown() {
+  if (teachOpen) { draw(); return; }
+  if (G.count > 0) { draw(); later(() => { G.count--; countdown(); }, 750); return; }
+  G.live = true; G.msg = 'Go! Tap one of your piles to pick it up.';
+  draw();
+  for (let p = 1; p < G.n; p++) cpuLoop(p);
+}
+
+/* ---------- moves ---------- */
+function hold(p, i) {
+  const P = G.players[p];
+  if (P.done[i]) return false;
+  P.held = P.held === i ? -1 : i;
+  if (p === 0) G.sel = null;
+  return true;
+}
+/* swap a card from the held pile (position k) with center card m */
+function swap(p, k, m) {
+  const P = G.players[p], pl = P.piles[P.held];
+  [pl[k], G.center[m]] = [G.center[m], pl[k]];
+  G.fresh = G.center[m].id;
+  if (full(pl)) {
+    P.done[P.held] = true; P.held = -1;
+    const d = doneCount(P);
+    if (p === 0) G.msg = d >= GOAL ? 'All 6! Shout HEAPS! now!' : `You made a set of ${ITEMS[pl[0].it][1].toLowerCase()}s! ${d} of 6.`;
+    else G.msg = `${P.name} made a set of ${ITEMS[pl[0].it][1].toLowerCase()}s (${d} of 6).`;
+    if (d >= GOAL) P.ready = true;
+  }
+}
+function shout(p) {
+  if (!G || G.over || !G.players[p].ready) return;
+  G.over = true; G.live = false; stopAll();
+  const w = wins[G.ver + G.n] || [0, 0]; if (p === 0) w[0]++; else w[1]++; wins[G.ver + G.n] = w; save();
+  draw();
+  $('wt').textContent = p === 0 ? 'HEAPS! You win!' : `${G.players[p].name} shouted HEAPS!`;
+  $('ws').textContent = p === 0 ? 'You made all 6 piles first. Merry Christmas!' : `They made 6 piles first. You had ${doneCount(G.players[0])} of 6.`;
+  $('over').hidden = false;
+}
+
+/* ---------- computer players ---------- */
+function bestTarget(pl, center) {
+  const cnt = {};
+  pl.forEach(c => cnt[c.it] = (cnt[c.it] || 0) + 1);
+  center.forEach(c => { if (cnt[c.it]) cnt[c.it] += 0.6; });
+  let best = -1, bv = -1;
+  for (const it in cnt) { const v = cnt[it] + Math.random() * 0.3; if (v > bv) { bv = v; best = +it; } }
+  return best;
+}
+function pileScore(pl) { const t = bestTarget(pl, G.center); return pl.filter(c => c.it === t).length + (G.center.some(c => c.it === t) ? 1 : 0); }
+function cpuMove(p) {
+  const P = G.players[p];
+  if (P.ready) { shout(p); return; }
+  const open = P.done.map((d, i) => d ? -1 : i).filter(i => i >= 0);
+  if (P.held < 0 || P.done[P.held]) {
+    // pick up the most promising pile
+    let bi = open[0], bs = -1;
+    for (const i of open) { const s = pileScore(P.piles[i]) + Math.random(); if (s > bs) { bs = s; bi = i; } }
+    P.held = bi; P.stuck = 0; return;
+  }
+  const pl = P.piles[P.held], t = bestTarget(pl, G.center);
+  const m = G.center.findIndex(c => c.it === t);
+  const k = pl.findIndex(c => c.it !== t);
+  if (m >= 0 && k >= 0) { swap(p, k, m); P.stuck = 0; return; }
+  // can another pile use a middle card right now?
+  if (open.length > 1 && Math.random() < 0.6) {
+    const alt = open.find(i => i !== P.held && (() => { const tt = bestTarget(P.piles[i], []); return G.center.some(c => c.it === tt) && P.piles[i].filter(c => c.it === tt).length >= 2; })());
+    if (alt != null) { P.held = alt; return; }
+  }
+  // churn: trade a stray card for something new
+  P.stuck = (P.stuck || 0) + 1;
+  if (k >= 0) {
+    const wantElsewhere = G.center.findIndex(c => open.some(i => i !== P.held && P.piles[i].filter(x => x.it === c.it).length >= 2));
+    swap(p, k, wantElsewhere >= 0 && Math.random() < 0.5 ? wantElsewhere : Math.floor(Math.random() * G.center.length));
+  }
+  if (P.stuck > 4 && open.length > 1) { P.held = open[Math.floor(Math.random() * open.length)]; P.stuck = 0; }
+}
+function cpuLoop(p) {
+  const base = SPEED[speed];
+  later(() => {
+    if (G.over || !G.live) return;
+    if (!teachOpen) { cpuMove(p); draw(); }
+    if (!G.over) cpuLoop(p);
+  }, base * (0.7 + Math.random() * 0.6));
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+  if (!G) return;
+  const me = G.players[0], heldPl = me.held >= 0 ? me.piles[me.held] : null, open = VER === 'open';
+  const want = heldPl ? new Set(heldPl.map(c => c.it)) : new Set();
+  const opps = G.players.slice(1).map((P, j) => `<div class="opp" aria-label="${esc(P.name)}: ${doneCount(P)} of 6 piles">
+      <b>${esc(P.name)} · ${doneCount(P)}/6</b>
+      <div class="mini">${P.piles.map((pl, i) => P.done[i] ? cardHtml(pl[0], { tiny: true }) : cardHtml(null, { cls: i === P.held ? 'up' : '' })).join('')}</div></div>`).join('');
+  const center = G.center.map((c, m) => cardHtml(c, { btn: true, cls: (G.sel && G.sel.from === 'c' && G.sel.i === m ? 'sel ' : '') + (want.has(c.it) ? 'want ' : '') + (c.id === G.fresh ? 'pop' : ''), attrs: ` data-c="${m}"${G.live ? '' : ' disabled'}`, label: `Middle card: ${cname(c)}` })).join('');
+  const hand = heldPl ? heldPl.map((c, k) => cardHtml(c, { btn: true, cls: G.sel && G.sel.from === 'h' && G.sel.i === k ? 'sel' : '', attrs: ` data-h="${k}"${G.live ? '' : ' disabled'}`, label: `In your hand: ${cname(c)}` })).join('')
+    : `<p class="hint">${G.live ? 'Tap one of your piles below to pick it up.' : ''}</p>`;
+  const mine = me.piles.map((pl, i) => me.done[i] ? cardHtml(pl[0], { cls: 'done' }) : (open || i === me.held) ? cardHtml(pl[0], { btn: true, cls: i === me.held ? 'held' : '', attrs: ` data-p="${i}"${G.live ? '' : ' disabled'}`, label: `Pile ${i + 1}${i === me.held ? ', in your hand' : ''}` }) : cardHtml(null, { btn: true, attrs: ` data-p="${i}"${G.live ? '' : ' disabled'}`, label: `Pile ${i + 1}, face down. Tap to pick it up.` })).join('');
+  $('board').innerHTML = `<div class="felt hh">
+    ${G.n > 1 ? `<div class="opps">${opps}</div>` : ''}
+    <div class="mid"><h3>The middle</h3><div class="midrow${G.center.length > 4 ? ' eight' : ''}" role="group" aria-label="Middle cards">${center}</div></div>
+    <p class="say" aria-live="polite">${esc(G.msg)}</p>
+    <div class="hand" role="group" aria-label="The pile in your hand">${hand}</div>
+    <div class="mine" role="group" aria-label="Your 6 piles">${mine}</div>
+    <div class="lab"><span>${esc('You')} · ${doneCount(me)}/6</span><span class="tag">${me.held >= 0 ? 'Tap a card in your hand, then a middle card to swap' : 'Tap a pile to pick it up'}</span></div>
+    ${me.ready && !G.over ? '<button class="shout" id="shout" type="button">HEAPS!</button>' : ''}
+    ${G.count > 0 && !G.live && !G.over ? `<div class="cd" aria-live="assertive">${teachOpen ? '' : G.count}</div>` : ''}
+    ${teachOpen && G.live ? '<div class="paused">Paused while you learn</div>' : ''}
+  </div>`;
+  G.fresh = null;
+  $('s0').textContent = `${doneCount(me)}/6`;
+  $('s1').textContent = G.n > 1 ? `${Math.max(...G.players.slice(1).map(doneCount))}/6` : '–';
+  const w = wins[G.ver + G.n] || [0, 0]; $('wn').textContent = `${w[0]}–${w[1]}`;
+  $('status').textContent = G.live ? `Race on! ${G.center.length} cards in the middle.` : '';
+}
+
+/* ---------- panel and input ---------- */
+$('top').innerHTML = `<div class="stat"><div><small>Your piles</small><b id="s0">0/6</b></div><div><small>Best computer</small><b id="s1">0/6</b></div><div><small>Won–lost</small><b id="wn">0–0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer players</span>${seg('ncpu', [['1', '1'], ['2', '2'], ['3', '3']], String(nCpu))}</div>
+  <div><span class="lbl">Computer speed</span>${seg('spd', [['slow', 'Slow'], ['med', 'Medium'], ['fast', 'Fast']], speed)}</div>
+  <label class="sw"><input type="checkbox" id="nmz"${names ? ' checked' : ''}> Show names on cards</label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Everyone has 6 face-down piles of 4 cards. There are 4 (or 8) cards face up in the middle.', 'Everybody plays at the same time. No turns!', 'Tap one of your piles to pick it up. You can only hold one pile at a time.', 'Tap a card in your hand, then a card in the middle, to swap them.', 'When all 4 cards in a pile are the same Christmas thing (the colors can be different), that pile is done.', 'Finish all 6 piles, then tap HEAPS! to win.'])}`;
+const demo = (it, co) => `<span style="display:inline-block;width:56px;margin:0 3px;vertical-align:middle;background:#fffaf0;border:2px solid #3a2a2a;border-radius:7px;padding:2px">${'<svg viewBox="0 0 100 100">' + ITEMS[it][2](COLORS[co]) + '</svg>'}</span>`;
+const IX = id => ITEMS.findIndex(x => x[0] === id);
+const teach = CK.teach({ key: 'holiday-heaps', title: 'Holiday Heaps', onOpen: () => { teachOpen = true; draw(); }, onClose: () => { teachOpen = false; if (G && !G.live && !G.over) countdown(); else draw(); }, steps: [
+  { t: 'A Christmas race', p: `Everybody plays at the same time. There are no turns! ${demo(IX('present'), 0)}${demo(IX('snowman'), 2)}${demo(IX('candy-cane'), 1)} The computers are racing you, so be quick.` },
+  { t: 'Your 6 piles', p: 'You get 6 piles of 4 cards, face down. Tap a pile to pick it up and see its 4 cards. You can only hold one pile at a time.' },
+  { t: 'Swap with the middle', p: 'Tap a card in your hand, then tap a card in the middle. They swap! Middle cards that match something in your hand glow green.' },
+  { t: 'Make a set of 4', p: `A pile is done when all 4 cards are the same Christmas thing. The colors don't have to match! ${demo(IX('bell'), 0)}${demo(IX('bell'), 1)}${demo(IX('bell'), 2)}${demo(IX('bell'), 3)}` },
+  { t: 'Remember your piles', p: 'Your piles stay face down, so try to remember what is in each one. When you see a middle card you need, grab that pile!' },
+  { t: 'Shout HEAPS!', p: 'When all 6 of your piles are done, a big HEAPS! button pops up. Tap it fast to win. The computers shout too!' },
+  { t: 'Make it easier or harder', p: 'Pick Slow computers to start. Tap <b>Versions</b> to try Open Piles (your piles stay face up) or Chaos (8 cards in the middle).' }
+] });
+
+/* taps act on press-down: the board redraws whenever a computer moves, which could swallow a slow click */
+const act = e => {
+  if (!G || G.over) return;
+  if (e.target.closest('#shout')) { shout(0); return; }
+  if (!G.live || teachOpen) return;
+  const me = G.players[0];
+  const pb = e.target.closest('[data-p]');
+  if (pb) { hold(0, +pb.dataset.p); G.msg = me.held >= 0 ? 'Now swap a card with the middle.' : ''; draw(); return; }
+  const h = e.target.closest('[data-h]'), c = e.target.closest('[data-c]');
+  if (!h && !c) return;
+  const pick = h ? { from: 'h', i: +h.dataset.h, id: me.piles[me.held][+h.dataset.h].id } : { from: 'c', i: +c.dataset.c, id: G.center[+c.dataset.c].id };
+  if (c && me.held < 0) { G.msg = 'Pick up one of your piles first.'; draw(); return; }
+  const s = G.sel;
+  // a stale pick (the card moved) is dropped
+  const still = s && (s.from === 'h' ? me.held >= 0 && me.piles[me.held][s.i] && me.piles[me.held][s.i].id === s.id : G.center[s.i] && G.center[s.i].id === s.id);
+  if (still && s.from !== pick.from) {
+    const k = s.from === 'h' ? s.i : pick.i, m = s.from === 'c' ? s.i : pick.i;
+    G.sel = null; G.msg = ''; swap(0, k, m); draw(); return;
+  }
+  G.sel = still && s.from === pick.from && s.i === pick.i ? null : pick;
+  draw();
+};
+$('board').addEventListener('pointerdown', e => { if (e.button > 0) return; if (e.target.closest('button')) e.preventDefault(); act(e); });
+$('board').addEventListener('click', e => { if (e.detail === 0) act(e); });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'holiday-heaps', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; save(); draw(); });
+$('nmz').addEventListener('change', e => { names = e.target.checked; save(); draw(); });
+onSeg('ncpu', v => { nCpu = +v; press('ncpu', v); save(); newGame(); });
+onSeg('spd', v => { speed = v; press('spd', v); save(); });
+
+newGame();
+window.__hh = { get G() { return G; }, swap, hold, cpuMove, shout, full, start: (v, n) => { VER = v; nCpu = n; newGame(); } };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

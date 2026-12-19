@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Golf: six cards in a grid, swap for low cards, lowest score after the holes wins, on fairway-green felt */
+.felt.gl{background:radial-gradient(ellipse at 50% 40%,#5aa847,#3f8a33 62%,#2f6c27);display:grid;gap:clamp(10px,2.2vw,16px)}
+.gl .opps{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap}
+.gl .seat{display:grid;justify-items:center;gap:4px;padding:6px 8px 8px;border-radius:12px;border:2px solid transparent}
+.gl .seat.on{border-color:#ffd23f;background:rgba(255,210,63,.13)}
+.gl .seat b{font:400 21px/1 'Patrick Hand',cursive;color:#fff}
+.gl .grid{display:grid;grid-template-columns:repeat(3,var(--cw));gap:clamp(4px,1vw,8px)}
+.gl .opp .grid{--cw:clamp(26px,7vw,40px)}
+.gl .me .grid{--cw:clamp(56px,16vw,82px)}
+.gl .mid{display:flex;justify-content:center;align-items:center;gap:clamp(12px,4vw,26px)}
+.gl .pilebox{display:grid;justify-items:center;gap:4px}
+.gl .held{display:grid;justify-items:center;gap:4px;min-width:var(--cw)}
+.gl .held .cd{transform:rotate(-5deg)}
+.gl .tag{color:#eaffdf}
+.gl .tip{text-align:center;font:700 16px Nunito,sans-serif;color:#fff;margin:0;min-height:1.4em}
+.gl .pts{font:800 13px Nunito,sans-serif;color:#fff;background:rgba(0,0,0,.28);border-radius:999px;padding:1px 9px}
+.gl .acts{display:flex;justify-content:center;gap:10px}
+.gl .acts button{font:800 16px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;box-shadow:0 4px 0 #c99a00}
+.gl .cd.pair{box-shadow:0 0 0 3px #8ff0b4,0 4px 10px -4px rgba(0,0,0,.5)}
+.card-tbl{width:100%;border-collapse:collapse;font-weight:700;font-size:15px}
+.card-tbl th,.card-tbl td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.card-tbl th:first-child,.card-tbl td:first-child{text-align:left}
+.card-tbl tfoot td{font:400 22px 'Patrick Hand',cursive}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Golf', mainWidth: '620px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-golf';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'easy';
+let nOpp = [1, 2, 3].includes(saved.nOpp) ? saved.nOpp : 1;
+let holes = [1, 5, 9].includes(saved.holes) ? saved.holes : 5;
+let myName = saved.name || 'You';
+let wins = saved.wins || [0, 0];
+const CPU = ['Birdie', 'Caddy Cal', 'Par-Tee Pete'];
+let M = null, G = null, T = null;
+
+$('top').innerHTML = `<div class="stat"><div><small>Hole</small><b id="hole">1</b></div><div><small>Your total</small><b id="tot">0</b></div><div><small>Wins</small><b id="wn">0–0</b></div></div>`;
+$('below').innerHTML = `<div id="score"></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Holes</span>${seg('holes', [[1, '1'], [5, '5'], [9, '9']], holes)}</div>
+  <div><span class="lbl">Computer players</span>${seg('opp', [[1, '1'], [2, '2'], [3, '3']], nOpp)}</div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Like real golf, the LOWEST score wins.', 'You have 6 cards face down. Flip 2 to start.', 'On your turn, take the top card from the deck or the discard pile. Swap it with one of your 6 cards, or throw a deck card away and flip one of yours.', 'Points: Ace 1, 2 is minus 2, 3 to 10 their number, Jack and Queen 10, King 0.', 'Two of the same card in a column (top and bottom) score 0!', 'When someone flips their last card, everyone else gets one more turn. Then the hole is scored.'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+const save = () => store.set(K, { lvl, nOpp, holes, name: myName, wins });
+const nameOf = p => p === 0 ? (myName || 'You') : CPU[p - 1];
+const val = c => c.r === 2 ? -2 : c.r === 13 ? 0 : c.r >= 11 ? 10 : c.r;
+
+CK.teach({ key: 'golf', title: 'Golf', steps: [
+  { t: 'Lowest score wins', show: ['back', 'back', 'back', 'back', 'back', 'back'], p: 'Everyone gets 6 cards face down in two rows of three. Just like real golf, you want the LOWEST score. A game is a few rounds called holes.' },
+  { t: 'Flip two to start', show: ['7D', 'back', 'back', 'back', 'KS', 'back'], p: 'At the start of each hole, tap two of your cards to flip them over. Now you know a little about your hand.' },
+  { t: 'What cards are worth', show: ['KC*', '=0', '2H*', '=−2', 'AS', '=1', 'QD', '=10'], p: 'Kings are worth 0 and 2s are worth minus 2. Those are the best! Aces are 1, number cards are their number, and Jacks and Queens are 10.' },
+  { t: 'Draw and swap', show: ['back*', 'or', '4C*', '→', 'swap'], p: 'On your turn, take the top card from the deck or the discard pile. Then tap one of your 6 cards to swap it out. The old card goes on the discard pile.' },
+  { t: "Don't want it?", show: ['JH', '→', 'discard', '+', 'flip'], p: 'If you took a card from the deck and you don\'t like it, tap Discard, then flip over one of your face-down cards instead.' },
+  { t: 'Pairs are free!', show: ['9S*', '9H*', '=', '0'], p: 'Two of the same card in one column, top and bottom, cancel out and score 0. Even two Queens! Matching cards light up green.' },
+  { t: 'Ending a hole', p: 'When someone has all 6 cards face up, everyone else gets one last turn. Then all cards flip and the points are added up. After the last hole, the lowest total wins. Try <b>Easy</b> first!' }
+] });
+
+let VER = window.ClosetVersions ? ClosetVersions.get('golf') : 'six';
+const VW = () => VER === 'four' ? 2 : 3;
+function newGame() {
+  M = { hole: 0, totals: Array(nOpp + 1).fill(0), log: [] };
+  $('over').hidden = true; dealHole();
+}
+function dealHole() {
+  clearTimeout(T);
+  const d = CK.shuffle(CK.deck()), n = M.totals.length;
+  G = { hands: Array.from({ length: n }, () => d.splice(0, 2 * VW()).map(c => ({ c, up: false }))), w: VW(), deck: d, disc: [d.pop()], turn: M.hole % n, held: null, from: null, mustFlip: false, setup: 2, last: -1, done: false, tip: '' };
+  for (let p = 1; p < n; p++) { const idx = CK.shuffle([...Array(2 * G.w).keys()]).slice(0, 2); idx.forEach(i => G.hands[p][i].up = true); }
+  G.tip = 'Tap two of your cards to flip them over.';
+  draw();
+}
+
+const colPair = (h, i) => { const W = h.length / 2, j = i < W ? i + W : i - W; return h[i].up && h[j].up && h[i].c.r === h[j].c.r; };
+function score(h) { let s = 0; const W = h.length / 2; for (let c = 0; c < W; c++) { const a = h[c], b = h[c + W]; if (a.c.r === b.c.r) continue; s += val(a.c) + val(b.c); } return s; }
+function shown(h) { let s = 0; const W = h.length / 2; for (let c = 0; c < W; c++) { const a = h[c], b = h[c + W]; if (a.up && b.up && a.c.r === b.c.r) continue; if (a.up) s += val(a.c); if (b.up) s += val(b.c); } return s; }
+const allUp = h => h.every(x => x.up);
+function refill() { if (G.deck.length) return; const t = G.disc.pop(); G.deck = CK.shuffle(G.disc); G.disc = [t]; }
+
+function endTurn() {
+  const p = G.turn, n = G.hands.length;
+  G.held = null; G.from = null; G.mustFlip = false;
+  if (G.last < 0 && allUp(G.hands[p])) { G.last = p; G.tip = `${p === 0 ? 'You' : nameOf(p)} flipped every card! Everyone gets one last turn.`; }
+  G.turn = (p + 1) % n;
+  if (G.turn === G.last) return scoreHole();
+  draw(); if (G.turn !== 0) T = setTimeout(cpuTurn, 900);
+}
+
+function scoreHole() {
+  G.done = true; G.hands.forEach(h => h.forEach(x => x.up = true));
+  const s = G.hands.map(score); s.forEach((v, i) => M.totals[i] += v); M.log.push(s); M.hole++;
+  draw();
+  const best = Math.min(...s);
+  T = setTimeout(() => {
+    const finished = M.hole >= holes;
+    if (finished) {
+      const b = Math.min(...M.totals), win = M.totals[0] === b;
+      wins[win ? 0 : 1]++; save();
+      $('wt').textContent = win ? (M.totals.filter(v => v === b).length > 1 ? "It's a tie!" : 'You win!') : `${nameOf(M.totals.indexOf(b))} wins`;
+      $('wt').style.color = win ? '#1d7a46' : '';
+      $('ws').textContent = M.totals.map((v, i) => `${i === 0 ? 'You' : nameOf(i)}: ${v}`).join('  ·  ');
+      $('again').textContent = 'Play again'; $('look').textContent = 'See cards';
+    } else {
+      $('wt').textContent = `Hole ${M.hole} done`; $('wt').style.color = '';
+      $('ws').textContent = `You scored ${s[0]} this hole.` + (s[0] === best ? ' Best on the hole!' : '');
+      $('again').textContent = 'Next hole'; $('look').textContent = 'See cards';
+    }
+    $('over').hidden = false; drawScore();
+  }, 1200);
+}
+
+/* computer */
+function cpuTurn() {
+  if (G.done) return;
+  const p = G.turn, h = G.hands[p], top = G.disc[G.disc.length - 1];
+  const smart = lvl === 'hard' ? 1 : lvl === 'med' ? .75 : .4;
+  const gain = (c, i) => { // how much better the hand gets if c replaces slot i (unknown slots guess 5.5)
+    const W = h.length / 2, j = i < W ? i + W : i - W, old = h[i].up ? val(h[i].c) : 5.5, mate = h[j];
+    let before = old, after = val(c);
+    if (h[i].up && mate.up && mate.c.r === h[i].c.r) before = -val(mate.c);
+    if (mate.up && mate.c.r === c.r) after = -val(mate.c);
+    return before - after;
+  };
+  const bestSlot = c => { let bi = -1, bg = 0; h.forEach((_, i) => { const g = gain(c, i); if (g > bg) { bg = g; bi = i; } }); return [bi, bg]; };
+  const go = (fn, ms) => { T = setTimeout(fn, ms); };
+  let [ti, tg] = bestSlot(top);
+  if (Math.random() > smart) tg = tg > 2 ? tg : 0;
+  if (ti >= 0 && tg >= 2) {
+    G.tip = `${nameOf(p)} takes the ${CK.label(top)}.`; G.held = G.disc.pop(); G.from = 'disc'; draw();
+    return go(() => swap(p, ti), 700);
+  }
+  refill(); const c = G.deck.pop(); G.held = c; G.from = 'deck'; G.tip = `${nameOf(p)} draws from the deck.`; draw();
+  go(() => {
+    let [i, g] = bestSlot(c);
+    if (Math.random() > smart && i >= 0) i = h.findIndex(x => !x.up) >= 0 && g < 3 ? -1 : i;
+    if (i >= 0 && g > 0) return swap(p, i);
+    G.disc.push(c); G.held = null;
+    const down = h.map((x, k) => x.up ? -1 : k).filter(k => k >= 0);
+    if (down.length) { const k = down[Math.floor(Math.random() * down.length)]; h[k].up = true; G.tip = `${nameOf(p)} throws it away and flips a card.`; }
+    endTurn();
+  }, 800);
+}
+function swap(p, i) {
+  const h = G.hands[p], old = h[i].c; h[i] = { c: G.held, up: true }; G.disc.push(old);
+  if (p !== 0) G.tip = `${nameOf(p)} swaps in the ${CK.label(G.held)}.`; else G.tip = '';
+  endTurn();
+}
+
+/* drawing */
+function drawScore() {
+  if (!M || !M.log.length) { $('score').innerHTML = ''; return; }
+  const n = M.totals.length;
+  $('score').innerHTML = `<div class="panel" style="padding:12px 14px"><table class="card-tbl"><thead><tr><th>Hole</th>${M.totals.map((_, i) => `<th>${esc(i === 0 ? (myName || 'You') : CPU[i - 1])}</th>`).join('')}</tr></thead><tbody>${M.log.map((s, k) => `<tr><td>${k + 1}</td>${s.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${M.totals.map(v => `<td>${v}</td>`).join('')}</tr></tfoot></table></div>`;
+}
+function draw() {
+  const myTurn = G.turn === 0 && !G.done && !G.setup, top = G.disc[G.disc.length - 1];
+  const gridHTML = (p, btn) => `<div class="grid" style="grid-template-columns:repeat(${G.hands[p].length / 2},var(--cw))">${G.hands[p].map((x, i) => {
+    const can = btn && !G.done && (G.setup ? !x.up : myTurn && (G.held ? true : G.mustFlip ? !x.up : false));
+    return CK.html(x.up || G.done ? x.c : null, { btn, cls: [can ? 'ok' : '', colPair(G.hands[p], i) ? 'pair' : ''].join(' '), attrs: btn ? ` data-i="${i}"${can ? '' : ' disabled'}` : '' });
+  }).join('')}</div>`;
+  let tip = G.tip;
+  if (G.setup) tip = `Tap ${G.setup} of your cards to flip ${G.setup === 2 ? 'them' : 'it'} over.`;
+  else if (myTurn && G.held) tip = G.from === 'deck' ? 'Tap one of your cards to swap, or Discard.' : 'Tap one of your cards to swap it.';
+  else if (myTurn && G.mustFlip) tip = 'Now tap a face-down card to flip it.';
+  else if (myTurn) tip = (G.tip && G.last >= 0 ? G.tip + ' ' : '') + 'Your turn: take from the deck or the discard pile.';
+  $('board').innerHTML = `<div class="felt gl">
+    <div class="opps">${G.hands.slice(1).map((h, k) => `<div class="seat opp${G.turn === k + 1 && !G.done && !G.setup ? ' on' : ''}"><b>${CPU[k]}</b>${gridHTML(k + 1, false)}<span class="pts">${G.done ? score(h) : shown(h)} pts</span></div>`).join('')}</div>
+    <div class="mid">
+      <div class="pilebox"><div class="stack">${CK.html(null, { btn: true, cls: myTurn && !G.held && !G.mustFlip ? 'ok' : '', label: 'Draw from the deck', attrs: ` data-a="deck"${myTurn && !G.held && !G.mustFlip ? '' : ' disabled'}` })}<span class="cnt">${G.deck.length}</span></div><span class="tag">Deck</span></div>
+      <div class="pilebox"><div class="stack">${top ? CK.html(top, { btn: true, cls: myTurn && !G.held && !G.mustFlip ? 'ok' : '', attrs: ` data-a="disc"${myTurn && !G.held && !G.mustFlip ? '' : ' disabled'}` }) : '<div class="slot"></div>'}</div><span class="tag">Discard</span></div>
+      <div class="held">${G.held ? CK.html(G.held, { cls: 'pop' }) + '<span class="tag">In hand</span>' : ''}</div>
+    </div>
+    <p class="tip" aria-live="polite">${esc(tip).replace(/&lt;b&gt;|&lt;\/b&gt;/g, '')}</p>
+    ${myTurn && G.held && G.from === 'deck' ? '<div class="acts"><button type="button" data-a="toss">Discard</button></div>' : ''}
+    <div class="seat me${myTurn || G.setup ? ' on' : ''}"><b>${esc(myName || 'You')}</b>${gridHTML(0, true)}<span class="pts">${G.done ? score(G.hands[0]) : shown(G.hands[0])} pts showing</span></div>
+  </div>`;
+  $('hole').textContent = `${Math.min(M.hole + (G.done ? 0 : 1), holes)} of ${holes}`; $('tot').textContent = M.totals[0]; $('wn').textContent = `${wins[0]}–${wins[1]}`;
+  drawScore();
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.done) return;
+  const b = e.target.closest('[data-i],[data-a]'); if (!b || b.disabled) return;
+  if (b.dataset.i != null) {
+    const i = +b.dataset.i, h = G.hands[0];
+    if (G.setup) { if (h[i].up) return; h[i].up = true; G.setup--; if (!G.setup) { G.tip = ''; draw(); if (G.turn !== 0) T = setTimeout(cpuTurn, 700); } else draw(); return; }
+    if (G.turn !== 0) return;
+    if (G.held) return swap(0, i);
+    if (G.mustFlip && !h[i].up) { h[i].up = true; G.tip = ''; return endTurn(); }
+    return;
+  }
+  if (G.turn !== 0 || G.setup) return;
+  const a = b.dataset.a;
+  if (a === 'deck' && !G.held) { refill(); G.held = G.deck.pop(); G.from = 'deck'; draw(); }
+  else if (a === 'disc' && !G.held) { G.held = G.disc.pop(); G.from = 'disc'; draw(); }
+  else if (a === 'toss' && G.held && G.from === 'deck') {
+    G.disc.push(G.held); G.held = null;
+    if (G.hands[0].some(x => !x.up)) { G.mustFlip = true; draw(); } else endTurn();
+  }
+});
+$('again').addEventListener('click', () => { if (M && M.hole < holes && M.hole > 0) { $('over').hidden = true; dealHole(); } else newGame(); });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'golf', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = [0, 0]; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+onSeg('opp', v => { nOpp = +v; press('opp', v); save(); newGame(); });
+onSeg('holes', v => { holes = +v; press('holes', v); save(); newGame(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); });
+
+newGame();
+window.__golf = { get G() { return G; }, get M() { return M; } };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

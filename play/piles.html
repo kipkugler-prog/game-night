@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Piles: build on the 12-card castle, take over piles with the other color, capture the other team's cards. Deep teal felt. */
+.felt.pl{background:radial-gradient(ellipse at 50% 40%,#2b8a86,#1d6866 62%,#14504f);display:grid;gap:clamp(10px,2.2vw,14px)}
+.pl .opps{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap}
+.pl .opp{display:grid;justify-items:center;gap:3px;padding:6px 10px 8px;border-radius:12px;border:2px solid transparent;--cw:clamp(22px,5.4vw,32px);min-width:84px}
+.pl .opp.on{border-color:#ffd23f;background:rgba(255,210,63,.13)}
+.pl .opp b{font:400 20px/1 'Patrick Hand',cursive;color:#fff}
+.pl .opp .fan{padding-top:2px;--ov:-.7;max-width:40vw}
+.pl .team{display:inline-flex;align-items:center;gap:5px;font:800 12px Nunito,sans-serif;color:#e4fbf9;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.22)}
+.pl .team i{width:10px;height:10px;border-radius:50%;background:#9fb3b2;display:inline-block}
+.pl .team i.r{background:#ff6a5a}.pl .team i.k{background:#1d2330;box-shadow:0 0 0 1.5px #fff}
+.pl .castle{display:grid;grid-template-columns:repeat(4,var(--cw));gap:clamp(10px,3vw,22px) clamp(8px,2.6vw,20px);justify-content:center;padding:12px 4px 10px;--cw:clamp(50px,15vw,80px)}
+.pl .pile{position:relative;border:0;padding:0;background:none;cursor:pointer;width:var(--cw);aspect-ratio:5/7;border-radius:calc(var(--cw) * .09);-webkit-tap-highlight-color:transparent}
+.pl .pile:disabled{cursor:default}
+.pl .pile .under{position:absolute;inset:0;transform:translate(3px,3px);border-radius:inherit;background:#fffdf8;opacity:.55;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.pl .pile .under+.under{transform:translate(6px,6px);opacity:.35}
+.pl .pile .cd{position:absolute;inset:0;width:100%}
+.pl .pile.ok .cd{box-shadow:0 0 0 3px #8ff0b4,0 4px 14px -2px rgba(143,240,180,.8)}
+.pl .pile.mine .cd{outline:3px solid #ffd23f;outline-offset:2px}
+.pl .pile.theirs .cd{outline:3px dashed rgba(255,255,255,.55);outline-offset:2px}
+.pl .val{position:absolute;left:-9px;top:-11px;z-index:4;min-width:28px;height:28px;padding:0 4px;border-radius:14px;display:grid;place-items:center;font:800 15px/1 Nunito,sans-serif;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.4);border:2px solid #fff}
+.pl .val.r{background:#d23a2e}.pl .val.k{background:#1d2330}
+.pl .val small{font-size:10px;opacity:.85;margin-left:1px}
+.pl .pile .cnt{right:-7px;bottom:-9px}
+.pl .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent}
+.pl .me.on{border-color:#ffd23f;background:rgba(255,210,63,.1)}
+.pl .me .fan{flex-wrap:wrap;row-gap:10px;--ov:-.32}
+.pl .me .lab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px;flex-wrap:wrap}
+.pl .me .lab b{font:400 22px/1 'Patrick Hand',cursive;color:#fff}
+.pl .acts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.pl .passbtn{font:800 16px Nunito,sans-serif;background:#fffdf8;color:#1d2330;border:0;border-radius:12px;padding:10px 20px;cursor:pointer;box-shadow:0 4px 0 #b9c4c3;min-height:44px}
+.pl .passbtn.must{background:#ffd23f;box-shadow:0 4px 0 #c99a00}
+.pl .passbtn:disabled{opacity:.45;cursor:default}
+.pl .say{min-height:2.8em}
+.pl .caught{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font:700 13px Nunito,sans-serif;color:#d9f5f2}
+.pts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 0}
+.pts span{display:grid;justify-items:center;padding:6px 2px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font:700 13px Nunito,sans-serif}
+.pts b{font:400 24px/1 'Patrick Hand',cursive}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Piles', mainWidth: '640px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-piles';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'med';
+let myName = saved.name || 'You';
+let wins = saved.wins || {};
+let VER = window.ClosetVersions ? ClosetVersions.get('piles') : 'team';
+let G = null, T = null;
+const CPU4 = ['Lefty Lou', 'Partner Pip', 'Righty Rae'], CPU2 = ['Captain Cog'];
+
+/* ---------- rules ---------- */
+const COLS = 4, ROWS = 3;
+const red = c => c.s === 1 || c.s === 2;
+const colorWord = r => r ? 'red' : 'black';
+const PTS = c => c.r === 1 ? 9 : c.r === 13 ? 4 : c.r === 12 ? 3 : c.r === 11 ? 2 : 1;
+const NB = Array.from({ length: 12 }, (_, i) => { const r = Math.floor(i / COLS), c = i % COLS, o = []; if (r > 0) o.push(i - COLS); if (r < ROWS - 1) o.push(i + COLS); if (c > 0) o.push(i - 1); if (c < COLS - 1) o.push(i + 1); return o; });
+const top = (piles, i) => piles[i][piles[i].length - 1];
+/* a pile is worth its top card, +1 for each neighbor pile topped with the same color, -1 for each with the other color */
+function eff(piles, i) { const t = top(piles, i); let v = t.r; for (const j of NB[i]) v += red(top(piles, j)) === red(t) ? 1 : -1; return v; }
+const fits = (piles, c, i) => red(c) === red(top(piles, i)) || c.r > eff(piles, i);
+const teamOf = p => G.n === 4 ? p % 2 : p;
+const nameOf = p => p === 0 ? (myName || 'You') : G.n === 4 ? CPU4[p - 1] : CPU2[0];
+/* G.tred[t]: true if team t is the red team (set by the first card played) */
+function teamScore(t, piles = G.piles, caught = G.caught, tred = G.tred) {
+  if (tred[t] == null) return 0;
+  const mine = tred[t]; let s = 0;
+  for (let i = 0; i < 12; i++) if (red(top(piles, i)) === mine) for (const c of piles[i]) if (red(c) !== mine) s += PTS(c);
+  for (const c of caught[t]) if (red(c) !== mine) s += PTS(c);
+  return s;
+}
+
+/* ---------- setup ---------- */
+function newGame() {
+  clearTimeout(T);
+  const team = VER !== 'duel', n = team ? 4 : 2;
+  const d = CK.shuffle(CK.deck());
+  G = { n, ver: VER, piles: d.splice(0, 12).map(c => [c]), hands: Array.from({ length: n }, () => sortH(d.splice(0, 10))), rest: d, caught: [[], []], tred: [null, null],
+    turn: Math.floor(Math.random() * n), sel: -1, over: false, busy: false, last: -1, msg: '', deal: 1 };
+  $('over').hidden = true;
+  G.msg = G.turn === 0 ? 'You go first! Your first card picks the team colors.' : `${nameOf(G.turn)} goes first.`;
+  draw(); next();
+}
+const sortH = h => h.sort((a, b) => (red(a) - red(b)) || a.r - b.r);
+
+/* ---------- moves ---------- */
+function legalFor(p, piles = G.piles, hand = G.hands[p]) {
+  const out = [];
+  hand.forEach((c, hi) => { for (let i = 0; i < 12; i++) if (fits(piles, c, i)) out.push({ hi, i }); });
+  return out;
+}
+function play(p, hi, i) {
+  const c = G.hands[p][hi], wasRed = red(top(G.piles, i)), took = wasRed !== red(c);
+  G.hands[p].splice(hi, 1); G.piles[i].push(c); G.last = i;
+  let note = '';
+  if (G.tred[0] == null) { const t = teamOf(p); G.tred[t] = red(c); G.tred[1 - t] = !red(c); note = ` ${t === teamOf(0) ? 'Your team is' : 'Their team is'} ${colorWord(red(c))} now, so ${t === teamOf(0) ? 'you' : 'they'} collect ${colorWord(!red(c))} cards.`; }
+  const who = p === 0 ? 'You' : nameOf(p);
+  G.msg = took ? `${who} took over a pile with the ${CK.label(c)}!${note}` : `${who} played the ${CK.label(c)}.${note}`;
+  endTurn(p);
+}
+function pass(p) {
+  const q = (p + 1) % G.n, h = G.hands[p];
+  if (!h.length) { endTurn(p); return; }
+  const k = Math.floor(Math.random() * h.length), c = h.splice(k, 1)[0];
+  G.caught[teamOf(q)].push(c);
+  const who = p === 0 ? 'You' : nameOf(p), taker = q === 0 ? 'you' : nameOf(q);
+  G.msg = `${who} passed. ${q === 0 ? 'You take' : taker + ' takes'} a random card: the ${CK.label(c)}${G.tred[teamOf(q)] != null && red(c) !== G.tred[teamOf(q)] ? ` (+${PTS(c)})` : ''}.`;
+  G.last = -1; endTurn(p);
+}
+function endTurn(p) {
+  G.sel = -1; G.turn = (p + 1) % G.n;
+  clearTimeout(T); draw(); T = setTimeout(next, p === 0 ? 350 : 650);
+}
+function next() {
+  if (G.over) return;
+  if (G.hands.every(h => !h.length)) {
+    if (G.rest.length) { for (let p = 0; p < G.n; p++) G.hands[p] = sortH(G.rest.splice(0, 10)); G.deal++; G.msg = 'Second deal! Everyone gets 10 more cards.'; draw(); T = setTimeout(next, 1200); return; }
+    finish(); return;
+  }
+  let guard = 0; while (!G.hands[G.turn].length && guard++ < 4) G.turn = (G.turn + 1) % G.n;
+  const p = G.turn; draw();
+  if (p === 0) return;
+  G.busy = true; draw();
+  const g0 = G;
+  T = setTimeout(() => {
+    if (G !== g0 || G.turn !== p || G.over) return;
+    const m = cpuMove(p);
+    if (!m) { G.busy = false; pass(p); return; }
+    const from = $('board').querySelector(`.opp[data-p="${p}"] .fan .cd:last-child`) || $('board').querySelector(`.opp[data-p="${p}"]`);
+    const to = $('board').querySelector(`.pile[data-i="${m.i}"]`), c = G.hands[p][m.hi];
+    CK.fly(from, to, c, 340).then(() => { G.busy = false; if (G === g0 && G.turn === p && G.hands[p][m.hi] === c) play(p, m.hi, m.i); });
+  }, 900);
+}
+
+/* ---------- the computer ---------- */
+/* how good the castle looks for team t: piles it controls count their captured cards, more if the pile is hard to take */
+function evalFor(t, piles, caught, tred) {
+  let s = 0;
+  for (let i = 0; i < 12; i++) {
+    const tp = top(piles, i), pr = red(tp); let pv = 0;
+    for (const c of piles[i]) if (red(c) !== pr) pv += PTS(c);
+    const v = eff(piles, i), safe = .45 + .55 * Math.max(0, Math.min(14, v)) / 14;
+    const owner = tred[t] == null ? null : pr === tred[t] ? t : 1 - t;
+    if (owner === t) s += pv * safe + .15 * v; else if (owner === 1 - t) s -= pv * safe + .15 * v;
+  }
+  for (const u of [0, 1]) { if (tred[u] == null) continue; let cv = 0; for (const c of caught[u]) if (red(c) !== tred[u]) cv += PTS(c); s += u === t ? cv : -cv; }
+  return s;
+}
+function simulate(p, m) {
+  const piles = G.piles.map(x => x.slice()), hand = G.hands[p].slice(), tred = G.tred.slice();
+  const c = hand.splice(m.hi, 1)[0]; piles[m.i].push(c);
+  if (tred[0] == null) { const t = teamOf(p); tred[t] = red(c); tred[1 - t] = !red(c); }
+  return { piles, hand, tred };
+}
+function cpuMove(p) {
+  const t = teamOf(p), L = legalFor(p);
+  if (!L.length) return null;
+  if (lvl === 'easy' && Math.random() < .55) return L[Math.floor(Math.random() * L.length)];
+  const q = (p + 1) % G.n;
+  let best = null, bs = -Infinity;
+  for (const m of L) {
+    const S = simulate(p, m);
+    let v = evalFor(t, S.piles, G.caught, S.tred);
+    if (lvl === 'hard' && G.hands[q].length) {
+      /* look at the next player's best answer */
+      let worst = Infinity;
+      for (const r of legalFor(q, S.piles, G.hands[q])) {
+        const pl2 = S.piles.map(x => x.slice()); pl2[r.i].push(G.hands[q][r.hi]);
+        const v2 = evalFor(t, pl2, G.caught, S.tred); if (v2 < worst) worst = v2;
+      }
+      if (worst < Infinity) v = .45 * v + .55 * worst;
+    }
+    v += Math.random() * (lvl === 'hard' ? .2 : lvl === 'med' ? 1.2 : 2.5);
+    if (v > bs) { bs = v; best = m; }
+  }
+  /* passing hands the next player a random card: only worth it when every move is bad */
+  if (G.tred[0] != null) {
+    const now = evalFor(t, G.piles, G.caught, G.tred), opp = G.tred[1 - t];
+    const give = G.hands[p].reduce((a, c) => a + (red(c) !== opp ? PTS(c) : 0), 0) / G.hands[p].length;
+    if (lvl !== 'easy' && now - give - .5 > bs) return null;
+  }
+  return best;
+}
+
+/* ---------- the end ---------- */
+function finish() {
+  G.over = true;
+  const me = teamOf(0), s = [teamScore(0), teamScore(1)], my = s[me], th = s[1 - me];
+  const k = G.ver; wins[k] = wins[k] || [0, 0, 0];
+  wins[k][my > th ? 0 : my < th ? 1 : 2]++; store.set(K, { lvl, name: myName, wins });
+  G.msg = my > th ? 'You win!' : my < th ? 'Not this time.' : "It's a tie!";
+  draw();
+  T = setTimeout(() => {
+    const team = G.n === 4;
+    $('wt').textContent = my > th ? (team ? 'Your team wins!' : 'You win!') : my < th ? (team ? 'Their team wins' : `${CPU2[0]} wins`) : "It's a tie!";
+    $('wt').style.color = my > th ? '#1d7a46' : '';
+    $('ws').textContent = `${team ? 'Your team' : 'You'} ${my} · ${team ? 'Their team' : CPU2[0]} ${th}`;
+    $('look').textContent = 'See the castle'; $('again').textContent = 'Play again'; $('over').hidden = false;
+  }, 900);
+}
+
+/* ---------- drawing ---------- */
+function teamBadge(t) { const r = G.tred[t]; return `<span class="team"><i class="${r == null ? '' : r ? 'r' : 'k'}"></i>${r == null ? 'Team ' + (t === teamOf(0) ? 'yours' : 'theirs') : colorWord(r) + ' team'}</span>`; }
+function draw() {
+  const me = teamOf(0), myTurn = G.turn === 0 && !G.over && !G.busy && G.hands[0].length > 0;
+  const L = myTurn ? legalFor(0) : [];
+  const okPiles = new Set(G.sel >= 0 ? L.filter(m => m.hi === G.sel).map(m => m.i) : []);
+  const okCards = new Set(L.map(m => m.hi));
+  const seats = G.n === 4 ? [1, 2, 3] : [1];
+  const opps = seats.map(p => `<div class="opp${G.turn === p && !G.over ? ' on' : ''}" data-p="${p}"><b>${esc(nameOf(p))}</b>${teamBadge(teamOf(p))}<div class="fan">${G.hands[p].map(() => CK.html(null)).join('') || '<span class="tag">out of cards</span>'}</div><span class="tag">${G.hands[p].length} card${G.hands[p].length === 1 ? '' : 's'}${G.n === 4 && p === 2 ? ' · your partner' : ''}</span></div>`).join('');
+  const castle = G.piles.map((pl, i) => {
+    const t = top(G.piles, i), v = eff(G.piles, i), mine = G.tred[me] != null && red(t) === G.tred[me];
+    const cls = (okPiles.has(i) ? ' ok' : '') + (G.tred[me] != null ? (mine ? ' mine' : ' theirs') : '');
+    const label = `Pile ${i + 1}: ${CK.label(t)} on top, worth ${v}, ${pl.length} card${pl.length === 1 ? '' : 's'}${okPiles.has(i) ? '. Tap to play here' : ''}`;
+    return `<button class="pile${cls}" type="button" data-i="${i}" aria-label="${label}"${okPiles.has(i) ? '' : ' disabled'}>${pl.length > 2 ? '<span class="under"></span><span class="under"></span>' : pl.length > 1 ? '<span class="under"></span>' : ''}${CK.html(t, { cls: i === G.last ? 'pop' : '' })}<span class="val ${red(t) ? 'r' : 'k'}" title="This pile is worth ${v}">${v}</span>${pl.length > 1 ? `<span class="cnt">${pl.length}</span>` : ''}</button>`;
+  }).join('');
+  const s = [teamScore(0), teamScore(1)];
+  const caughtLine = [0, 1].map(t => G.caught[t].length ? `${t === me ? (G.n === 4 ? 'Your team' : 'You') : (G.n === 4 ? 'Their team' : CPU2[0])} took from passes: ${G.caught[t].map(c => CK.RANKS[c.r] + '♠♥♦♣'[c.s]).join(' ')}` : '').filter(Boolean).join(' · ');
+  const tip = G.over ? 'Game over' : !myTurn ? (G.busy || G.turn !== 0 ? `${nameOf(G.turn)}'s turn` : '') : !L.length ? 'No card fits anywhere. You have to pass.' : G.sel < 0 ? 'Tap a card in your hand' : okPiles.size ? 'Now tap a green pile' : 'That card does not fit anywhere';
+  $('board').innerHTML = `<div class="felt pl">
+    <div class="opps">${opps}</div>
+    <div class="castle" role="group" aria-label="The castle: 12 piles">${castle}</div>
+    <p class="say" aria-live="polite">${esc(G.msg)}</p>
+    ${caughtLine ? `<div class="caught">${esc(caughtLine)}</div>` : ''}
+    <div class="me${myTurn ? ' on' : ''}"><div class="lab"><b>${esc(myName || 'You')}</b>${teamBadge(me)}<span class="tag">${esc(tip)}</span></div>
+      <div class="fan">${G.hands[0].map((c, i) => CK.html(c, { btn: true, cls: (i === G.sel ? 'sel ' : '') + (myTurn && okCards.has(i) && G.sel < 0 ? 'ok' : ''), attrs: ` data-h="${i}"${myTurn ? '' : ' disabled'}` })).join('') || '<span class="tag">No cards left</span>'}</div></div>
+    <div class="acts"><button class="passbtn${myTurn && !L.length ? ' must' : ''}" id="pass" type="button"${myTurn ? '' : ' disabled'}>Pass</button></div>
+  </div>`;
+  $('s0').textContent = s[me]; $('s1').textContent = s[1 - me];
+  $('l0').textContent = G.n === 4 ? 'Your team' : 'You'; $('l1').textContent = G.n === 4 ? 'Their team' : CPU2[0];
+  const w = wins[G.ver] || [0, 0, 0]; $('wn').textContent = `${w[0]}–${w[1]}`;
+  $('status').textContent = G.rest.length && !G.over && G.n === 2 ? `Hand ${G.deal} of 2` : '';
+}
+
+/* ---------- panel and input ---------- */
+$('top').innerHTML = `<div class="stat"><div><small id="l0">Your team</small><b id="s0">0</b></div><div><small id="l1">Their team</small><b id="s1">0</b></div><div><small>Won–lost</small><b id="wn">0–0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  <div><span class="lbl">Card points</span><div class="pts"><span><b>A</b>9</span><span><b>K</b>4</span><span><b>Q</b>3</span><span><b>J</b>2</span><span><b>2-10</b>1</span></div></div>
+  ${help(['12 cards are dealt face up in a 4 by 3 castle. Each one starts a pile. The top card owns the pile.', 'The first card played picks the colors: that player\'s team takes that color, and collects cards of the OTHER color.', 'You can always play a card on a pile with the same color on top.', 'To play the other color, your card must be higher than the pile\'s number. A pile\'s number is its top card, plus 1 for each neighbor pile with the same color on top, minus 1 for each with the other color.', 'You may pass, but then the next player takes a random card from your hand and keeps it for their team.', 'When the cards run out, each team gets the other-color cards inside the piles its color is on top of: Ace 9, King 4, Queen 3, Jack 2, the rest 1.'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+CK.teach({ key: 'piles', title: 'Piles', steps: [
+  { t: 'The castle', show: ['7H', '2C', 'QD', '5S'], p: 'Twelve cards are dealt face up in a 4 by 3 grid called the castle. Each card starts a pile. Everyone also gets 10 cards. You play one card on a pile each turn.' },
+  { t: 'Teams and colors', show: ['9H*', '→', 'red team!'], p: 'In the 4-player game you and the computer across from you are a team. The very first card played picks the colors: if it\'s red, that team is red and the other team is black.' },
+  { t: 'Collect the other color', show: ['KH', 'AS*', '7C*'], p: 'At the end, your team gets every pile with YOUR color on top, and scores the OTHER color cards inside it. So the red team wants black cards under red tops!' },
+  { t: 'Same color always fits', show: ['5S', '→', '2C*', '✓'], p: 'You can always put a card on a pile whose top card is the same color as yours. Black on black, red on red.' },
+  { t: 'Take over with the other color', show: ['9S', '→', 'JH*', '✓'], p: 'To play the other color, your card must be higher than the pile\'s number. Then the pile flips to your color! The number in the circle shows what you need to beat.' },
+  { t: 'Neighbors help', show: ['8D', '+1', '+1', '−1'], p: 'A pile\'s number is its top card, plus 1 for each pile next to it (up, down, left, right) with the same color on top, minus 1 for each with the other color. Strong neighborhoods are hard to take!' },
+  { t: 'Passing costs a card', show: ['back', '→', 'back*'], p: 'You may pass, but then the next player takes a random card from your hand and keeps it for their team.' },
+  { t: 'Points', show: ['AS', 'KC', 'QS', 'JC', '6S'], p: 'Ace 9, King 4, Queen 3, Jack 2, everything else 1. Most points wins. Want just you against the computer? Tap <b>Versions</b> and pick Head to Head.' }
+] });
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over || G.turn !== 0 || G.busy) return;
+  if (e.target.closest('#pass')) { pass(0); return; }
+  const pl = e.target.closest('.pile');
+  if (pl && G.sel >= 0) {
+    const i = +pl.dataset.i; if (!fits(G.piles, G.hands[0][G.sel], i)) return;
+    const from = $('board').querySelector(`.me [data-h="${G.sel}"]`), c = G.hands[0][G.sel], hi = G.sel;
+    G.busy = true; CK.fly(from, pl, c, 260).then(() => { G.busy = false; play(0, hi, i); });
+    return;
+  }
+  const b = e.target.closest('.me [data-h]'); if (!b) return;
+  const i = +b.dataset.h;
+  G.sel = G.sel === i ? -1 : i;
+  if (G.sel >= 0 && !legalFor(0).some(m => m.hi === i)) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); G.msg = `The ${CK.label(G.hands[0][i])} doesn't fit on any pile right now.`; G.sel = -1; }
+  draw();
+});
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'piles', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; store.set(K, { lvl, name: myName, wins }); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; store.set(K, { lvl, name: myName, wins }); if (G) draw(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); store.set(K, { lvl, name: myName, wins }); });
+
+newGame();
+window.__piles = { get G() { return G; }, play, pass, cpuMove, eff: i => eff(G.piles, i), teamScore, legalFor };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

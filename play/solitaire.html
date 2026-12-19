@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solitaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Solitaire (Klondike): build four piles from Ace to King, on green felt */
+.so{--gap:clamp(4px,1.2vw,10px);padding:clamp(8px,1.6vw,14px)}
+.so .toprow,.so .cols{display:grid;grid-template-columns:repeat(7,var(--cw));gap:var(--gap);justify-content:center}
+.so .cols{margin-top:calc(var(--cw) * .3);align-items:start}
+.so .col{position:relative;width:var(--cw);min-height:calc(var(--cw) * 1.4)}
+.so .col>.cd,.so .col>.slot{position:absolute;left:0;width:var(--cw)}
+.so .waste{position:relative;grid-column:span 2;height:calc(var(--cw) * 1.4)}
+.so .waste>.cd{position:absolute;top:0}
+.so .fslot{position:relative;width:var(--cw)}
+.so .fslot .slot svg{width:55%;opacity:.45}
+.so button.cd{touch-action:none}
+.so .cd.hl{box-shadow:0 0 0 3px #ffd23f,0 6px 14px -4px rgba(255,210,63,.7)}
+.so .stock{position:relative}
+.so .stock .slot{cursor:pointer;font-size:calc(var(--cw) * .45)}
+.drag{position:fixed;z-index:9999;pointer-events:none;filter:drop-shadow(0 12px 12px rgba(0,0,0,.35))}
+.drag .cd{position:absolute;left:0}
+.tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tools .btn{flex:0 1 auto;min-width:96px}
+.so .cd.peek{filter:brightness(.86) saturate(.8)}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Solitaire', mainWidth: '760px' });
+const { $, store, seg, onSeg, press, help, clone } = Q;
+const K = 'closet-solitaire';
+let saved = store.get(K, {});
+let mode = saved.mode === '3' ? '3' : '1';
+let best = saved.best || {}, won = saved.won || 0;
+let G = null, hist = [], tick = null, cw = 60;
+
+$('top').innerHTML = `<div class="stat"><div><small>Moves</small><b id="mv">0</b></div><div><small>Time</small><b id="tm">0:00</b></div><div><small>Best time</small><b id="bt">–</b></div><div><small>Games won</small><b id="gw">0</b></div></div>`;
+$('below').innerHTML = `<div class="tools"><button class="btn" id="undo" type="button">Undo</button><button class="btn" id="hint" type="button">Hint</button><button class="btn primary" id="finish" type="button" hidden>Finish!</button></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Draw</span>${seg('mode', [['1', 'Easy', 'draw 1'], ['3', 'Hard', 'draw 3']], mode)}</div>
+  ${help(['Goal: move every card up to the four piles at the top right, from Ace up to King, one suit per pile.', 'In the seven columns, build down: put a card on one that is one higher and the other color. A red 6 goes on a black 7.', 'You can move a whole run of face-up cards together.', 'Only a King can go in an empty column.', 'Tap the deck at the top left to turn over new cards. When it runs out, tap it again to start over.', 'Tap a card to move it to the best spot, or drag it where you want. Stuck? Tap Hint.'])}`;
+CK.teach({ key: 'solitaire', title: 'Solitaire', steps: [
+  { t: 'The goal', show: ['AH', '2H', '3H', '…', 'KH'], p: 'Move all 52 cards up to the four piles at the top right. Each pile is one suit, starting with the Ace, then 2, 3, all the way up to the King.' },
+  { t: 'Build down, switch colors', show: ['7S', '→', '6H*', '✓', '7S', '→', '6C', 'X'], p: 'In the seven columns, put a card on one that is one higher and the other color. A red 6 can go on a black 7, but a black 6 can\'t.' },
+  { t: 'Move runs together', show: ['8D', '7S', '6H'], p: 'You can move a whole run of face-up cards at once. When you move cards off a face-down card, it flips over so you can use it.' },
+  { t: 'Empty columns', show: ['KS*'], p: 'When a column is empty, only a King can go there. Moving a King into an empty spot can free up lots of cards.' },
+  { t: 'Use the deck', show: ['back*', '→', '9D'], p: 'Tap the deck at the top left to turn over a card. Use it if it fits somewhere. When the deck runs out, tap it again to go through it again.' },
+  { t: 'Tap, drag, hint', p: 'Tap a card to send it to the best spot, or drag it where you want. Stuck? Tap <b>Hint</b>. Made a mistake? Tap <b>Undo</b>. Start with <b>Easy</b> (draw 1).' }
+] });
+const save = () => store.set(K, Object.assign(store.get(K, {}), { mode, best, won, g: G && !G.done ? G : null }));
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+let VER = window.ClosetVersions ? ClosetVersions.get('solitaire') : 'klondike';
+function newGame() {
+  const d = CK.shuffle(CK.deck());
+  G = { stock: [], waste: [], f: [[], [], [], []], cols: [], moves: 0, secs: 0, done: false, mode, ver: VER, recy: 0 };
+  for (let i = 0; i < 7; i++) G.cols.push({ down: d.splice(0, i), up: d.splice(0, 1) });
+  G.stock = d; hist = []; $('over').hidden = true; draw(); save();
+}
+
+const topF = s => G.f[s][G.f[s].length - 1];
+const canF = c => { const t = topF(c.s); return t ? t.r === c.r - 1 : c.r === 1; };
+const colTop = i => { const u = G.cols[i].up; return u[u.length - 1]; };
+const canC = (c, i) => { const col = G.cols[i], t = colTop(i); if (!t) return !col.down.length && c.r === 13; return CK.red(t) !== CK.red(c) && t.r === c.r + 1; };
+
+/* where a card sits: {t:'w'} waste top, {t:'f',i}, {t:'c',i,k} */
+function cardsAt(L) { if (L.t === 'w') return G.waste.length ? [G.waste[G.waste.length - 1]] : []; if (L.t === 'f') return G.f[L.i].length ? [topF(L.i)] : []; return G.cols[L.i].up.slice(L.k); }
+function take(L) { if (L.t === 'w') return [G.waste.pop()]; if (L.t === 'f') return [G.f[L.i].pop()]; return G.cols[L.i].up.splice(L.k); }
+function legal(L, D) {
+  const cs = cardsAt(L); if (!cs.length) return false;
+  if (D.t === 'f') return cs.length === 1 && L.t !== 'f' && D.i === cs[0].s && canF(cs[0]);
+  if (D.t === 'c') return !(L.t === 'c' && L.i === D.i) && canC(cs[0], D.i);
+  return false;
+}
+function move(L, D, anim) {
+  if (!legal(L, D)) return false;
+  push();
+  const cs = take(L);
+  if (D.t === 'f') G.f[D.i].push(...cs); else G.cols[D.i].up.push(...cs);
+  if (L.t === 'c') { const col = G.cols[L.i]; if (!col.up.length && col.down.length) col.up.push(col.down.pop()); }
+  G.moves++; startClock(); draw(); save(); checkWin();
+  return true;
+}
+function push() { hist.push(JSON.stringify(G)); if (hist.length > 200) hist.shift(); }
+
+/* tap a card: send it to the best spot */
+function smart(L) {
+  const cs = cardsAt(L); if (!cs.length) return false;
+  if (cs.length === 1 && L.t !== 'f' && move(L, { t: 'f', i: cs[0].s })) return true;
+  const order = [...Array(7).keys()].filter(i => !(L.t === 'c' && i === L.i));
+  const nonEmpty = order.filter(i => colTop(i)), empty = order.filter(i => !colTop(i) && !G.cols[i].down.length);
+  for (const i of nonEmpty) if (move(L, { t: 'c', i })) return true;
+  const fromBase = L.t === 'c' && L.k === 0 && !G.cols[L.i].down.length;
+  if (!fromBase) for (const i of empty) if (move(L, { t: 'c', i })) return true;
+  return false;
+}
+
+function deal() {
+  if (!G.stock.length && !G.waste.length) return;
+  if (!G.stock.length && G.ver === 'threepass' && (G.recy || 0) >= 2) { $('status').textContent = 'That was your third trip through the deck. No more passes!'; return; }
+  push();
+  if (G.stock.length) { const n = Math.min(+G.mode, G.stock.length); for (let i = 0; i < n; i++) G.waste.push(G.stock.pop()); }
+  else { G.stock = G.waste.reverse(); G.waste = []; G.recy = (G.recy || 0) + 1; }
+  G.moves++; startClock(); draw(); save();
+}
+
+function allMoves() {
+  const out = [], srcs = [];
+  if (G.waste.length) srcs.push({ t: 'w' });
+  G.cols.forEach((c, i) => c.up.forEach((_, k) => srcs.push({ t: 'c', i, k })));
+  for (const L of srcs) {
+    const cs = cardsAt(L);
+    if (cs.length === 1 && legal(L, { t: 'f', i: cs[0].s })) out.push([L, { t: 'f', i: cs[0].s }, 3]);
+    for (let i = 0; i < 7; i++) {
+      const D = { t: 'c', i };
+      if (!legal(L, D)) continue;
+      if (L.t === 'c') { const col = G.cols[L.i]; if (L.k === 0 && !col.down.length) continue; if (L.k > 0 && !colTop(i)) continue; if (L.k > 0) { const under = col.up[L.k - 1]; if (under && CK.red(under) !== CK.red(cs[0]) && under.r === cs[0].r + 1 && colTop(i) && colTop(i).r === under.r) continue; } }
+      out.push([L, D, L.t === 'c' && L.k === 0 ? 2 : 1]);
+    }
+  }
+  return out.sort((a, b) => b[2] - a[2]);
+}
+function hint() {
+  const m = allMoves()[0];
+  const el = m ? locEl(m[0]) : $('board').querySelector('.stock .cd, .stock .slot');
+  if (!m && !G.stock.length && !G.waste.length) { $('status').textContent = 'No moves left. Try Undo or a new game.'; return; }
+  $('status').textContent = m ? 'Try moving this card.' : 'Turn over a new card from the deck.';
+  if (el) { el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1400); }
+}
+function locEl(L) {
+  const b = $('board');
+  if (L.t === 'w') return b.querySelector('.waste .cd:last-child');
+  if (L.t === 'f') return b.querySelector(`.fslot[data-f="${L.i}"] .cd`);
+  return b.querySelector(`.col[data-c="${L.i}"] [data-k="${L.k}"]`);
+}
+
+const canAuto = () => !G.stock.length && !G.waste.length && G.cols.every(c => !c.down.length);
+async function autoFinish() {
+  $('finish').disabled = true;
+  while (!G.done) {
+    let did = false;
+    for (let i = 0; i < 7 && !did; i++) { const t = colTop(i); if (t && canF(t)) { const from = locEl({ t: 'c', i, k: G.cols[i].up.length - 1 }), to = $('board').querySelector(`.fslot[data-f="${t.s}"]`); await CK.fly(from, to, t, 140); did = move({ t: 'c', i, k: G.cols[i].up.length - 1 }, { t: 'f', i: t.s }); } }
+    if (!did) break;
+  }
+  $('finish').disabled = false;
+}
+
+function checkWin() {
+  if (G.f.every(p => p.length === 13) && !G.done) {
+    G.done = true; stopClock(); won++;
+    const k = G.mode; const newBest = !best[k] || G.secs < best[k]; if (newBest) best[k] = G.secs; save(); draw();
+    $('wt').textContent = 'You did it!'; $('wt').style.color = '#1d7a46';
+    $('ws').textContent = `${G.moves} moves in ${fmt(G.secs)}${newBest ? '. A new best time!' : '.'}`;
+    $('again').textContent = 'New game'; $('over').hidden = false;
+  }
+}
+function startClock() { if (tick || G.done) return; tick = setInterval(() => { if (document.hidden) return; G.secs++; $('tm').textContent = fmt(G.secs); if (G.secs % 10 === 0) save(); }, 1000); }
+function stopClock() { clearInterval(tick); tick = null; }
+
+function sizeUp() {
+  const w = $('board').clientWidth - 2 * Math.max(8, Math.min(14, innerWidth * .016)) - 6 * Math.max(4, Math.min(10, innerWidth * .012));
+  cw = Math.max(36, Math.min(96, Math.floor(w / 7)));
+}
+const SUITSVG = s => `<svg viewBox="0 0 100 100">${CK.suit(s, 50, 50, 80).replace(/fill="#[0-9a-f]+"/, 'fill="#fff"')}</svg>`;
+function draw() {
+  sizeUp();
+  const h = cw * 1.4, downOff = cw * .16, upOff = cw * .36;
+  const wasteShow = G.waste.slice(-(+G.mode === 3 ? 3 : 1));
+  const cols = G.cols.map((c, i) => {
+    let y = 0, s = '';
+    if (!c.down.length && !c.up.length) s = `<button class="slot" type="button" data-c="${i}" aria-label="Empty column" style="top:0">K</button>`;
+    c.down.forEach(cd => { s += G.ver === 'open' ? CK.html(cd, { cls: 'peek', attrs: ` style="top:${y}px"` }) : CK.html(null, { attrs: ` style="top:${y}px"` }); y += G.ver === 'open' ? upOff * .8 : downOff; });
+    c.up.forEach((card, k) => { s += CK.html(card, { btn: true, attrs: ` data-k="${k}" style="top:${y}px"` }); y += upOff; });
+    return `<div class="col" data-c="${i}" style="height:${Math.max(h, y - upOff + h)}px">${s}</div>`;
+  }).join('');
+  $('board').innerHTML = `<div class="felt so" style="--cw:${cw}px">
+    <div class="toprow">
+      <div class="stack stock">${G.stock.length ? CK.html(null, { btn: true, label: `Deck, ${G.stock.length} cards. Tap to turn over` }) + `<span class="cnt">${G.stock.length}</span>` : `<button class="slot" type="button" aria-label="Start the deck over">${G.waste.length ? (G.ver === 'threepass' && (G.recy || 0) >= 2 ? '✕' : '↻') : ''}</button>`}${G.ver === 'threepass' ? `<span class="cnt" title="Passes left">${Math.max(0, 3 - (G.recy || 0))}</span>` : ''}</div>
+      <div class="waste">${wasteShow.map((c, i) => CK.html(c, { btn: i === wasteShow.length - 1, attrs: ` style="left:${i * cw * .3}px"` + (i === wasteShow.length - 1 ? ' data-w="1"' : ''), })).join('')}</div>
+      ${[0, 1, 2, 3].map(s => `<div class="fslot stack" data-f="${s}">${G.f[s].length ? CK.html(topF(s), { btn: true }) : `<div class="slot">${SUITSVG(s)}</div>`}</div>`).join('')}
+    </div>
+    <div class="cols">${cols}</div>
+  </div>`;
+  $('mv').textContent = G.moves; $('tm').textContent = fmt(G.secs); $('bt').textContent = best[G.mode] ? fmt(best[G.mode]) : '–'; $('gw').textContent = won;
+  $('undo').disabled = !hist.length; $('finish').hidden = !(canAuto() && !G.done);
+  $('status').textContent = '';
+}
+
+/* pointer: tap = smart move, drag = move where you drop */
+function locOf(el) {
+  if (el.closest('.waste')) return { t: 'w' };
+  const f = el.closest('.fslot'); if (f) return { t: 'f', i: +f.dataset.f };
+  const c = el.closest('.col'); if (c && el.dataset.k != null) return { t: 'c', i: +c.dataset.c, k: +el.dataset.k };
+  return null;
+}
+let P = null;
+$('board').addEventListener('pointerdown', e => {
+  if (!G || G.done || e.button > 0) return;
+  const el = e.target.closest('button.cd'); if (!el || el.closest('.stock')) return;
+  const L = locOf(el); if (!L) return;
+  P = { L, x: e.clientX, y: e.clientY, el, drag: null, id: e.pointerId };
+});
+addEventListener('pointermove', e => {
+  if (!P || e.pointerId !== P.id) return;
+  if (!P.drag) {
+    if (Math.hypot(e.clientX - P.x, e.clientY - P.y) < 8) return;
+    const els = P.L.t === 'c' ? [...$('board').querySelectorAll(`.col[data-c="${P.L.i}"] [data-k]`)].filter(x => +x.dataset.k >= P.L.k) : [P.el];
+    const r0 = P.el.getBoundingClientRect(), g = document.createElement('div'); g.className = 'drag';
+    g.style.cssText = `left:${r0.left}px;top:${r0.top}px;width:${r0.width}px;--cw:${r0.width}px`;
+    els.forEach(x => { const r = x.getBoundingClientRect(), c = x.cloneNode(true); c.style.top = (r.top - r0.top) + 'px'; c.style.left = '0'; g.appendChild(c); x.style.visibility = 'hidden'; });
+    document.body.appendChild(g); P.drag = { g, els, ox: P.x - r0.left, oy: P.y - r0.top };
+  }
+  P.drag.g.style.left = (e.clientX - P.drag.ox) + 'px'; P.drag.g.style.top = (e.clientY - P.drag.oy) + 'px';
+});
+function endPointer(e, cancel) {
+  if (!P || e.pointerId !== P.id) return;
+  const p = P; P = null;
+  if (!p.drag) { if (!cancel && !smart(p.L)) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); } return; }
+  p.drag.g.remove(); p.drag.els.forEach(x => x.style.visibility = '');
+  if (cancel) return;
+  const r = p.drag.g.getBoundingClientRect ? null : null;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const col = under && under.closest('.col,[data-c]'), fs = under && under.closest('.fslot');
+  let D = null;
+  if (fs) D = { t: 'f', i: +fs.dataset.f };
+  else if (col) D = { t: 'c', i: +col.dataset.c };
+  else { // drop near a column: pick the closest one horizontally
+    const cs = [...$('board').querySelectorAll('.col')]; let bestD = 1e9;
+    cs.forEach(c => { const b = c.getBoundingClientRect(); const d = Math.abs(b.left + b.width / 2 - e.clientX); if (d < b.width && e.clientY > b.top - 10 && d < bestD) { bestD = d; D = { t: 'c', i: +c.dataset.c }; } });
+  }
+  if (!D || !move(p.L, D)) draw();
+}
+addEventListener('pointerup', e => endPointer(e, false));
+addEventListener('pointercancel', e => endPointer(e, true));
+$('board').addEventListener('click', e => {
+  if (!G || G.done) return;
+  if (e.target.closest('.stock')) { deal(); return; }
+  const k = e.target.closest('.slot[data-c]'); if (k) { $('status').textContent = 'Only a King can go in an empty column.'; }
+});
+addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const el = e.target.closest && e.target.closest('#board button.cd'); if (el && !el.closest('.stock')) { e.preventDefault(); const L = locOf(el); if (L && !smart(L)) { el.classList.add('no'); } } } });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'solitaire', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('undo').addEventListener('click', () => { if (!hist.length) return; G = JSON.parse(hist.pop()); draw(); save(); });
+$('hint').addEventListener('click', hint);
+$('finish').addEventListener('click', autoFinish);
+onSeg('mode', v => { if (v === mode) return; mode = v; press('mode', v); save(); newGame(); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => G && draw(), 120); });
+
+const g0 = saved.g && (saved.g.ver || 'klondike') === VER ? saved.g : null;
+if (g0 && g0.cols && !g0.done) { G = g0; mode = G.mode; press('mode', mode); draw(); } else newGame();
+window.__sol = { get G() { return G; }, smart, deal, allMoves, move, draw };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

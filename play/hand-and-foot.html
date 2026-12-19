@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand and Foot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Hand and Foot: lay down piles of the same number, build books of seven, play your hand then your foot; on plum felt */
+.felt.hf{background:radial-gradient(ellipse at 50% 38%,#7a4aa8,#5e3489 62%,#47256b);display:grid;gap:clamp(10px,2vw,14px)}
+.hf .tag{color:#efe2ff}
+.hf .opp{display:grid;gap:6px;padding:8px 10px;border-radius:12px;border:2px solid transparent;background:rgba(0,0,0,.12)}
+.hf .opp.on{border-color:#ffd23f;background:rgba(255,210,63,.12)}
+.hf .ohead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.hf .ohead b{font:400 21px/1 'Patrick Hand',cursive;color:#fff}
+.hf .mlist{display:flex;flex-wrap:wrap;gap:5px}
+.hf .mchip{font:800 12.5px/22px Nunito,sans-serif;background:#fffdf8;color:#1d2330;border-radius:6px;padding:0 7px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.hf .mchip.clean{background:#ffd23f}.hf .mchip.dirty{background:#ffc9a8}
+.hf .mid{display:flex;justify-content:center;align-items:center;gap:clamp(12px,3vw,24px);--cw:clamp(52px,13vw,70px)}
+.hf .pilebox{display:grid;justify-items:center;gap:4px}
+.hf .info{display:grid;gap:4px;font:700 14px Nunito,sans-serif;color:#fff;max-width:200px}
+.hf .info big{font:400 24px/1 'Patrick Hand',cursive;color:#ffd23f}
+.hf .table{display:flex;flex-wrap:wrap;gap:10px;min-height:calc(var(--cw) * 1.4 + 26px);padding:8px;border-radius:12px;border:2px dashed rgba(255,255,255,.3);--cw:clamp(34px,8vw,46px);align-items:flex-start}
+.hf .table .empty{color:#e2d2f6;font:700 14px Nunito,sans-serif;align-self:center;margin:auto}
+.hf .meld{display:grid;justify-items:center;gap:3px;border:0;background:none;padding:4px;border-radius:10px;cursor:pointer;font:inherit;color:inherit}
+.hf .meld:disabled{cursor:default}
+.hf .meld.can{background:rgba(143,240,180,.2);box-shadow:0 0 0 2px #8ff0b4}
+.hf .meld .fan{padding-top:0;--ov:-.66}
+.hf .meld small{font:800 12px Nunito,sans-serif;color:#fff;white-space:nowrap}
+.hf .meld.clean small{color:#ffd23f}.hf .meld.dirty small{color:#ffc9a8}
+.hf .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent}
+.hf .me.on{border-color:#ffd23f;background:rgba(255,210,63,.08)}
+.hf .me .lab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px;flex-wrap:wrap}
+.hf .me .lab b{font:400 22px/1 'Patrick Hand',cursive;color:#fff}
+.hf .me .fan{flex-wrap:wrap;row-gap:12px;--ov:-.42;--cw:clamp(44px,11vw,64px)}
+.hf .acts{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.hf .acts button{font:800 15px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;box-shadow:0 4px 0 #c99a00;min-height:44px}
+.hf .acts button.alt{background:#fffdf8;box-shadow:0 4px 0 #c9bfae}
+.hf .acts button:disabled{opacity:.45;cursor:default}
+.hf .tip{text-align:center;font:700 16px Nunito,sans-serif;color:#fff;margin:0;min-height:1.4em}
+.hf .footst{display:inline-flex;align-items:center;gap:6px}
+.cd.jk{background:#fffdf8}
+.card-tbl{width:100%;border-collapse:collapse;font-weight:700;font-size:15px}
+.card-tbl th,.card-tbl td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.card-tbl th:first-child,.card-tbl td:first-child{text-align:left}
+.card-tbl tfoot td{font:400 22px 'Patrick Hand',cursive}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Hand and Foot', mainWidth: '760px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-hand-and-foot';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'easy';
+let nOpp = [1, 2, 3].includes(saved.nOpp) ? saved.nOpp : 1;
+let rounds = [1, 4].includes(saved.rounds) ? saved.rounds : 4;
+let myName = saved.name || 'You';
+let wins = saved.wins || [0, 0];
+const CPU = ['Robo Rita', 'Captain Cog', 'Bolt'];
+const MIN = [50, 90, 120, 150];
+const RN = CK.RANKS;
+let M = null, G = null, T = null, sel = new Set();
+
+$('top').innerHTML = `<div class="stat"><div><small>Round</small><b id="rd">1</b></div><div><small>Your score</small><b id="tot">0</b></div><div><small>Wins</small><b id="wn">0–0</b></div></div>`;
+$('below').innerHTML = `<div id="score"></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Rounds</span>${seg('rounds', [[1, '1 round'], [4, '4 rounds']], rounds)}</div>
+  <div><span class="lbl">Computer players</span>${seg('opp', [[1, '1'], [2, '2'], [3, '3']], nOpp)}</div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['You get two piles of 11 cards: your hand and your foot. Play your hand first, then pick up your foot.', 'Each turn: draw 2 cards, lay down piles, then discard 1.', 'A pile is 3 or more of the same number. 2s and Jokers are wild, but a pile needs more real cards than wild ones. 3s can\'t go in piles.', 'Your first piles each round must add up to enough points: 50, then 90, 120, 150.', 'A pile of 7 is a book. No wilds = clean book (500). With wilds = dirty book (300).', 'To go out you need 1 clean and 1 dirty book, and you must have picked up your foot.', 'Card points: Joker 50, 2 and Ace 20, 8 to King 10, 4 to 7 five, black 3 five, red 3 is minus 100 if it\'s stuck in your hand!'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+const save = () => store.set(K, { lvl, nOpp, rounds, name: myName, wins });
+const nameOf = p => p === 0 ? (myName || 'You') : CPU[p - 1];
+
+CK.teach({ key: 'hand-and-foot', title: 'Hand and Foot', steps: [
+  { t: 'A hand AND a foot', show: ['back', 'back', 'back', '+', 'back', 'back', 'back'], p: 'Everyone gets two piles of 11 cards. The first is your <b>hand</b>. The second is your <b>foot</b>. Play all the cards in your hand, then pick up your foot and keep going!' },
+  { t: 'Draw 2, play, discard 1', show: ['back*', 'back*', '→', '…', '→', '9C'], p: 'Every turn, tap the deck to draw 2 cards. Then lay down any piles you can. End your turn by discarding 1 card.' },
+  { t: 'Make piles', show: ['8H', '8S', '8D', '✓'], p: 'A pile is 3 or more cards of the same number. Tap the cards to pick them, then tap <b>New pile</b>. Later, tap a pile on the table to add more to it.' },
+  { t: 'Wild cards', show: ['KH', 'KC', '2D*', '✓'], p: '2s and Jokers are wild. They can be any number. But every pile needs more real cards than wild ones. 3s can never go in a pile.' },
+  { t: 'Points to get started', show: ['QH', 'QS', 'QD', '=30', '+', 'AH', 'AS', 'AC', '=60'], p: 'The first time you lay down each round, your piles must add up to enough points: <b>50</b> in round 1, then 90, 120 and 150. Aces and 2s are 20, 8 to King are 10, 4 to 7 are 5, Jokers are 50.' },
+  { t: 'Books of seven', show: ['7S', '7H', '7D', '7C', '7S', '7H', '7D', '✓'], p: 'A pile of 7 cards becomes a <b>book</b>. With no wilds it\'s a clean book, worth 500. With wilds it\'s a dirty book, worth 300.' },
+  { t: 'Pick up the pile', show: ['JD', '+', 'JH*', 'JS*'], p: 'Once you are down, you can take the discard pile instead of drawing, if you have 2 real cards that match the top card. You get the top card in a new pile, plus 6 more cards!' },
+  { t: 'Going out', p: 'When you have picked up your foot and you have 1 clean book and 1 dirty book, you can go out by playing or discarding your last card. Cards left in your hand or foot count against you. Highest score wins. Start with <b>Easy</b>!' }
+] });
+
+/* ---------- cards ---------- */
+const isWild = c => c.r === 0 || c.r === 2;
+const isRed = c => c.s === 1 || c.s === 2;
+const pts = c => c.r === 0 ? 50 : c.r === 2 || c.r === 1 ? 20 : c.r >= 8 ? 10 : c.r >= 4 ? 5 : isRed(c) ? 100 : 5;
+const ord = c => c.r === 3 ? 0 : c.r === 1 ? 14 : c.r === 2 ? 15 : c.r === 0 ? 16 : c.r;
+const sortH = h => h.sort((a, b) => ord(a) - ord(b) || a.s - b.s);
+const JOKER = `<svg viewBox="0 0 100 140" aria-hidden="true"><text x="50" y="30" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="17" fill="#7a3fc2" letter-spacing="2">JOKER</text><path d="M50 48l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z" fill="#ffd23f" stroke="#c98a00" stroke-width="2.5" stroke-linejoin="round"/><text x="50" y="128" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="17" fill="#d23a2e" letter-spacing="2">WILD</text></svg>`;
+function cardHTML(c, o = {}) {
+  if (!c || c.r !== 0) return CK.html(c, o);
+  const tag = o.btn ? 'button' : 'div';
+  return `<${tag} class="cd jk${o.cls ? ' ' + o.cls : ''}"${o.btn ? ' type="button" aria-label="Joker"' : ' role="img" aria-label="Joker"'}${o.attrs || ''}>${JOKER}</${tag}>`;
+}
+const cname = c => c.r === 0 ? 'Joker' : CK.label(c);
+function makeDeck(n) { const d = []; let id = 0; for (let k = 0; k < n; k++) { for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s, id: id++ }); d.push({ r: 0, s: 4, id: id++ }, { r: 0, s: 4, id: id++ }); } return CK.shuffle(d); }
+
+/* ---------- rules ---------- */
+function meldOK(cards, r) {
+  if (cards.length < 3 || cards.length > 7 || r === 3) return false;
+  const nat = cards.filter(c => !isWild(c)), w = cards.length - nat.length;
+  return nat.length >= 2 && nat.every(c => c.r === r) && w <= nat.length - 1;
+}
+const books = p => { const b = { clean: 0, dirty: 0 }; G.melds[p].forEach(m => { if (m.cards.length === 7) b[m.cards.some(isWild) ? 'dirty' : 'clean']++; }); return b; };
+let VER = window.ClosetVersions ? ClosetVersions.get('hand-and-foot') : 'classic';
+const OUTW = () => VER === 'easy' ? 'any 2 books' : VER === 'long' ? '2 clean books and 1 dirty book' : '1 clean and 1 dirty book';
+const canOut = p => { const b = books(p); if (G.foot[p] !== null) return false; return VER === 'easy' ? b.clean + b.dirty >= 2 : VER === 'long' ? b.clean >= 2 && b.dirty >= 1 : b.clean >= 1 && b.dirty >= 1; };
+const tableTotal = p => G.melds[p].reduce((s, m) => s + m.cards.reduce((t, c) => t + pts(c), 0), 0);
+const need = () => MIN[Math.min(M.round, 3)];
+/* a play is OK unless it leaves too few cards when you can't go out yet */
+function handOK(p) {
+  const n = G.hands[p].length;
+  if (G.foot[p] !== null) return true;
+  if (canOut(p)) return true;
+  return n >= 2;
+}
+function takeFoot(p) { G.hands[p] = sortH(G.foot[p]); G.foot[p] = null; }
+
+function tryDo(p, fn, why) {
+  const before = JSON.stringify(G);
+  if (fn() === false) { G = JSON.parse(before); return false; }
+  if (!G.down[p] && G.hands[p].length === 0) { G = JSON.parse(before); if (p === 0) say(`You need ${need()} points on the table before you can play your whole hand.`); return false; }
+  if (!handOK(p)) { G = JSON.parse(before); if (p === 0) say(why || `Keep at least one card to discard. You can only go out after you pick up your foot and have ${OUTW()}.`); return false; }
+  if (!G.down[p] && tableTotal(p) >= need()) { G.down[p] = true; if (p === 0) G.msg = `You're down! Your piles are worth ${tableTotal(p)}.`; }
+  if (G.hands[p].length === 0) {
+    if (G.foot[p] !== null) { takeFoot(p); G.msg = p === 0 ? 'You played your whole hand! Here comes your foot.' : `${nameOf(p)} picked up their foot.`; }
+    else { goOut(p); }
+  }
+  return true;
+}
+const take = (p, ids) => { const out = []; G.hands[p] = G.hands[p].filter(c => ids.includes(c.id) ? (out.push(c), false) : true); return out; };
+function newPile(p, ids) {
+  return tryDo(p, () => {
+    const cs = G.hands[p].filter(c => ids.includes(c.id)), nat = cs.find(c => !isWild(c));
+    if (!nat || !meldOK(cs, nat.r)) return false;
+    take(p, ids); G.melds[p].push({ r: nat.r, cards: cs });
+  });
+}
+function addTo(p, mi, ids) {
+  return tryDo(p, () => {
+    const m = G.melds[p][mi], cs = G.hands[p].filter(c => ids.includes(c.id));
+    if (!m || !cs.length || !meldOK(m.cards.concat(cs), m.r)) return false;
+    take(p, ids); m.cards.push(...cs);
+  });
+}
+function canPickup(p) {
+  const t = G.disc[G.disc.length - 1];
+  if (!t || !G.down[p] || isWild(t) || t.r === 3) return false;
+  return G.hands[p].filter(c => c.r === t.r).length >= 2;
+}
+function pickup(p) {
+  const t = G.disc.pop(), two = G.hands[p].filter(c => c.r === t.r).slice(0, 2);
+  take(p, two.map(c => c.id)); G.melds[p].push({ r: t.r, cards: [t, ...two] });
+  const extra = G.disc.splice(Math.max(0, G.disc.length - 6)); G.hands[p].push(...extra); sortH(G.hands[p]);
+  G.phase = 'play';
+  return extra.length;
+}
+function drawTwo(p) {
+  if (G.deck.length < 2) { endRound(-1); return false; }
+  const got = [G.deck.pop(), G.deck.pop()]; G.hands[p].push(...got); sortH(G.hands[p]); G.phase = 'play';
+  return got;
+}
+function discard(p, id) {
+  return tryDo(p, () => {
+    if (!G.down[p] && G.melds[p].length) return false;
+    const [c] = take(p, [id]); if (!c) return false; G.disc.push(c);
+    G.discarded = true;
+  }, `You can only discard your last card when you can go out: foot picked up, ${OUTW()}.`);
+}
+
+/* ---------- match flow ---------- */
+function newGame() { M = { round: 0, totals: Array(nOpp + 1).fill(0), log: [] }; $('over').hidden = true; dealRound(); }
+function dealRound() {
+  clearTimeout(T); sel.clear();
+  const n = M.totals.length, d = makeDeck(n + 1);
+  G = { hands: [], foot: [], melds: [], down: [], deck: d, disc: [], turn: M.round % n, phase: 'draw', over: false, msg: '', snap: null, discarded: false };
+  for (let p = 0; p < n; p++) { G.hands.push(sortH(d.splice(0, 11))); G.foot.push(d.splice(0, 11)); G.melds.push([]); G.down.push(false); }
+  let top = d.pop(); while (isWild(top) || top.r === 3) { d.unshift(top); top = d.pop(); } G.disc.push(top);
+  G.msg = G.turn === 0 ? `Round ${M.round + 1}. Your turn: tap the deck to draw 2.` : `Round ${M.round + 1}. ${nameOf(G.turn)} goes first.`;
+  draw(); if (G.turn !== 0) T = setTimeout(cpuTurn, 900);
+}
+function nextTurn() {
+  if (G.over) return;
+  G.turn = (G.turn + 1) % G.hands.length; G.phase = 'draw'; G.snap = null; G.discarded = false; sel.clear();
+  if (G.turn === 0) G.msg = (G.msg ? G.msg + ' ' : '') + 'Your turn: draw 2 cards.';
+  draw(); if (G.turn !== 0) T = setTimeout(cpuTurn, 1000);
+}
+function goOut(p) { G.msg = `${p === 0 ? 'You' : nameOf(p)} went out!`; G.outBy = p; }
+function scoreOf(p, out) {
+  const b = books(p), tbl = tableTotal(p), left = G.hands[p].concat(G.foot[p] || []).reduce((s, c) => s + pts(c), 0);
+  return b.clean * 500 + b.dirty * 300 + tbl - left + (out ? 100 : 0);
+}
+function endRound(outP) {
+  if (G.over) return; G.over = true; clearTimeout(T);
+  const s = G.hands.map((_, p) => scoreOf(p, p === outP)); s.forEach((v, i) => M.totals[i] += v); M.log.push(s); M.round++;
+  draw();
+  setTimeout(() => {
+    const fin = M.round >= rounds;
+    if (fin) {
+      const b = Math.max(...M.totals), win = M.totals[0] === b; wins[win ? 0 : 1]++; save();
+      $('wt').textContent = win ? 'You win!' : `${nameOf(M.totals.indexOf(b))} wins`; $('wt').style.color = win ? '#1d7a46' : '';
+      $('ws').textContent = M.totals.map((v, i) => `${i === 0 ? 'You' : nameOf(i)}: ${v}`).join('  ·  ');
+      $('again').textContent = 'Play again';
+    } else {
+      $('wt').textContent = outP < 0 ? 'The deck ran out' : outP === 0 ? 'You went out!' : `${nameOf(outP)} went out`; $('wt').style.color = outP === 0 ? '#1d7a46' : '';
+      $('ws').textContent = `You scored ${s[0]} this round. Next round you need ${MIN[Math.min(M.round, 3)]} to lay down.`;
+      $('again').textContent = 'Next round';
+    }
+    $('look').textContent = 'See table'; $('over').hidden = false; drawScore(); draw();
+  }, 900);
+}
+function afterPlay(p) { if (G.outBy === p) { endRound(p); return true; } return false; }
+
+/* ---------- computer ---------- */
+function cpuTurn() {
+  if (G.over) return;
+  const p = G.turn;
+  if (canPickup(p) && lvl !== 'easy') { const n = pickup(p); G.msg = `${nameOf(p)} picked up the pile (${n + 1} cards)!`; }
+  else { if (!drawTwo(p)) return; G.msg = `${nameOf(p)} drew 2 cards.`; }
+  draw();
+  T = setTimeout(() => {
+    if (G.over) return;
+    cpuMeld(p); if (afterPlay(p)) return; draw();
+    T = setTimeout(() => { if (G.over) return; cpuDiscard(p); if (afterPlay(p)) return; nextTurn(); }, 800);
+  }, 800);
+}
+function groupsOf(h) { const g = {}; h.forEach(c => { if (!isWild(c) && c.r !== 3) (g[c.r] = g[c.r] || []).push(c); }); return g; }
+function cpuMeld(p) {
+  const wildsIn = () => G.hands[p].filter(isWild);
+  if (!G.down[p]) {
+    const before = JSON.stringify(G); const g = groupsOf(G.hands[p]);
+    Object.values(g).filter(a => a.length >= 3).sort((a, b) => pts(b[0]) - pts(a[0])).forEach(a => newPile(p, a.slice(0, 7).map(c => c.id)));
+    if (!G.down[p] && lvl !== 'easy') {
+      const g2 = groupsOf(G.hands[p]);
+      for (const a of Object.values(g2).filter(a => a.length === 2).sort((a, b) => pts(b[0]) - pts(a[0]))) {
+        if (G.down[p]) break; const w = wildsIn()[0]; if (!w) break; newPile(p, [a[0].id, a[1].id, w.id]);
+      }
+    }
+    if (!G.down[p]) { G = JSON.parse(before); return; }
+    G.msg = `${nameOf(p)} laid down ${tableTotal(p)} points!`;
+  }
+  for (let guard = 0; guard < 40; guard++) {
+    if (G.over || G.outBy === p) return;
+    let did = false;
+    const h = G.hands[p];
+    for (let mi = 0; mi < G.melds[p].length && !did; mi++) {
+      const m = G.melds[p][mi]; if (m.cards.length >= 7) continue;
+      const nat = h.filter(c => c.r === m.r).slice(0, 7 - m.cards.length);
+      if (nat.length && addTo(p, mi, nat.map(c => c.id))) did = true;
+    }
+    if (did) continue;
+    const g = groupsOf(G.hands[p]);
+    for (const a of Object.values(g)) if (!did && a.length >= 3 && newPile(p, a.slice(0, 7).map(c => c.id))) did = true;
+    if (did) continue;
+    if (lvl !== 'easy') {
+      const w = wildsIn();
+      const b = books(p);
+      for (let mi = 0; mi < G.melds[p].length && !did && w.length; mi++) {
+        const m = G.melds[p][mi], room = 7 - m.cards.length;
+        if (room <= 0 || room > w.length) continue;
+        if (b.dirty >= 1 && lvl !== 'hard' && m.cards.every(c => !isWild(c))) continue;
+        if (addTo(p, mi, w.slice(0, room).map(c => c.id))) did = true;
+      }
+      if (!did && w.length && lvl === 'hard') {
+        const g2 = groupsOf(G.hands[p]); const a = Object.values(g2).find(a => a.length === 2);
+        if (a && newPile(p, [a[0].id, a[1].id, w[0].id])) did = true;
+      }
+    }
+    if (!did) break;
+  }
+}
+function cpuDiscard(p) {
+  const h = G.hands[p]; if (!h.length) return;
+  const g = groupsOf(h), open = new Set(G.melds[p].filter(m => m.cards.length < 7).map(m => m.r));
+  const nextP = (p + 1) % G.hands.length, nextDown = G.down[nextP];
+  const score = c => {
+    if (c.r === 3) return isRed(c) ? -200 : -150;
+    if (isWild(c)) return 1000;
+    let v = (g[c.r] || []).length * 40 + (open.has(c.r) ? 80 : 0) + pts(c);
+    if (lvl === 'hard' && nextDown && G.hands[nextP].length > 3) v += 10;
+    return v;
+  };
+  let order = h.slice().sort((a, b) => score(a) - score(b));
+  if (lvl === 'easy') order = CK.shuffle(h.filter(c => !isWild(c))).concat(h.filter(isWild));
+  for (const c of order) if (discard(p, c.id)) { G.msg = `${nameOf(p)} discarded the ${cname(c)}.`; return; }
+}
+
+/* ---------- drawing ---------- */
+function say(m) { G.msg = m; draw(); }
+function drawScore() {
+  if (!M || !M.log.length) { $('score').innerHTML = ''; return; }
+  $('score').innerHTML = `<div class="panel" style="padding:12px 14px"><table class="card-tbl"><thead><tr><th>Round</th>${M.totals.map((_, i) => `<th>${esc(nameOf(i))}</th>`).join('')}</tr></thead><tbody>${M.log.map((s, k) => `<tr><td>${k + 1}</td>${s.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${M.totals.map(v => `<td>${v}</td>`).join('')}</tr></tfoot></table></div>`;
+}
+const mlab = m => m.cards.length === 7 ? (m.cards.some(isWild) ? 'Dirty book' : 'Clean book!') : `${RN[m.r]}s · ${m.cards.length} of 7`;
+function draw() {
+  const myTurn = G.turn === 0 && !G.over, play = myTurn && G.phase === 'play', drawPh = myTurn && G.phase === 'draw';
+  const selCards = G.hands[0].filter(c => sel.has(c.id)), top = G.disc[G.disc.length - 1];
+  const opps = G.hands.slice(1).map((h, k) => { const p = k + 1, b = books(p);
+    return `<div class="opp${G.turn === p && !G.over ? ' on' : ''}"><div class="ohead"><b>${CPU[k]}</b><span class="tag">${G.over ? '' : `Hand ${h.length} · ${G.foot[p] ? 'Foot waiting' : 'On their foot'} · `}Books: ${b.clean} clean, ${b.dirty} dirty${G.down[p] ? '' : ' · not down yet'}</span></div>
+      <div class="mlist">${G.melds[p].map(m => `<span class="mchip${m.cards.length === 7 ? (m.cards.some(isWild) ? ' dirty' : ' clean') : ''}">${RN[m.r]} ×${m.cards.length}</span>`).join('') || '<span class="tag">No piles yet</span>'}</div></div>`; }).join('');
+  const melds = G.melds[0].map((m, i) => {
+    const can = play && selCards.length && m.cards.length < 7 && meldOK(m.cards.concat(selCards), m.r);
+    const cls = m.cards.length === 7 ? (m.cards.some(isWild) ? ' dirty' : ' clean') : '';
+    return `<button type="button" class="meld${can ? ' can' : ''}${cls}" data-m="${i}"${play ? '' : ' disabled'} aria-label="Your pile of ${RN[m.r]}s, ${m.cards.length} cards${can ? '. Tap to add your cards' : ''}"><div class="fan">${m.cards.map(c => cardHTML(c)).join('')}</div><small>${mlab(m)}</small></button>`;
+  }).join('');
+  const nat = selCards.find(c => !isWild(c)), newOK = play && nat && meldOK(selCards, nat.r);
+  const b = books(0), tt = tableTotal(0);
+  let tip = G.msg;
+  if (drawPh) tip = (G.msg && !/Your turn/.test(G.msg) ? G.msg + ' ' : '') + (canPickup(0) ? 'Draw 2 from the deck, or pick up the discard pile!' : 'Tap the deck to draw 2 cards.');
+  else if (play && !G.msg) tip = !G.down[0] ? `Make piles worth ${need()} points to lay down${G.melds[0].length ? ` (you have ${tt})` : ''}, then discard 1.` : 'Make or add to piles, then pick 1 card and press Discard.';
+  $('board').innerHTML = `<div class="felt hf">
+    ${opps}
+    <div class="mid">
+      <div class="pilebox"><div class="stack">${G.deck.length ? cardHTML(null, { btn: true, cls: drawPh ? 'ok' : '', label: 'Draw 2 cards', attrs: ` data-a="deck"${drawPh ? '' : ' disabled'}` }) : '<div class="slot"></div>'}<span class="cnt">${G.deck.length}</span></div><span class="tag">Deck</span></div>
+      <div class="pilebox"><div class="stack">${top ? cardHTML(top, { btn: true, cls: drawPh && canPickup(0) ? 'ok' : '', attrs: ` data-a="pile"${drawPh ? '' : ' disabled'}` }) : '<div class="slot"></div>'}${G.disc.length ? `<span class="cnt">${G.disc.length}</span>` : ''}</div><span class="tag">Discard</span></div>
+      <div class="info"><big>Round ${Math.min(M.round + 1, rounds)}</big><span>Need ${need()} to lay down</span><span>${G.down[0] ? '✓ You are down' : 'Not down yet'}</span><span>Your books: ${b.clean} clean, ${b.dirty} dirty</span></div>
+    </div>
+    <div class="table" aria-label="Your piles">${melds || '<span class="empty">Your piles go here</span>'}</div>
+    <p class="tip" aria-live="polite">${esc(tip || '')}</p>
+    ${play ? `<div class="acts"><button type="button" data-a="new"${newOK ? '' : ' disabled'}>New pile</button><button type="button" data-a="disc"${selCards.length === 1 ? '' : ' disabled'}>Discard</button>${!G.down[0] && G.melds[0].length ? '<button type="button" class="alt" data-a="back">Take back</button>' : ''}${sel.size ? '<button type="button" class="alt" data-a="clear">Clear</button>' : ''}</div>` : ''}
+    <div class="me${myTurn ? ' on' : ''}"><div class="lab"><b>${esc(myName || 'You')}</b><span class="tag footst">${G.foot[0] ? `${cardHTML(null).replace('class="cd back"', 'class="cd back" style="--cw:18px"')} Foot: ${G.foot[0].length} cards waiting` : 'Playing your foot!'}</span></div>
+      <div class="fan">${G.hands[0].map(c => cardHTML(c, { btn: true, cls: sel.has(c.id) ? 'sel' : '', attrs: ` data-id="${c.id}"${play ? '' : ' disabled'}` })).join('') || '<span class="tag">No cards</span>'}</div></div>
+  </div>`;
+  $('rd').textContent = `${Math.min(M.round + (G.over ? 0 : 1), rounds)} of ${rounds}`; $('tot').textContent = M.totals[0]; $('wn').textContent = `${wins[0]}–${wins[1]}`;
+  drawScore();
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over || G.turn !== 0) return;
+  const el = e.target.closest('[data-id],[data-a],[data-m]'); if (!el || el.disabled) return;
+  G.msg = '';
+  if (el.dataset.id != null) { const id = +el.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); draw(); return; }
+  if (el.dataset.m != null) {
+    if (!sel.size) { say('Pick cards from your hand first, then tap a pile to add them.'); return; }
+    if (addTo(0, +el.dataset.m, [...sel])) { sel.clear(); if (!afterPlay(0)) draw(); } else if (!G.msg) say("Those cards can't go on that pile.");
+    else draw();
+    return;
+  }
+  const a = el.dataset.a;
+  if (a === 'deck' && G.phase === 'draw') { const got = drawTwo(0); if (got) { G.snap = JSON.stringify(G); G.msg = `You drew the ${cname(got[0])} and the ${cname(got[1])}.`; draw(); } return; }
+  if (a === 'pile' && G.phase === 'draw') {
+    if (!G.down[0]) { say('You can pick up the pile once you have laid down this round.'); return; }
+    if (!canPickup(0)) { say(`You need two real ${RN[G.disc[G.disc.length - 1].r]}s in your hand to pick up the pile.`); return; }
+    const n = pickup(0); G.snap = JSON.stringify(G); G.msg = `You picked up the pile: a new pile plus ${n} more cards!`; draw(); return;
+  }
+  if (a === 'new') { if (newPile(0, [...sel])) { sel.clear(); if (!afterPlay(0)) draw(); } else draw(); return; }
+  if (a === 'clear') { sel.clear(); draw(); return; }
+  if (a === 'back' && G.snap && !G.down[0]) { G = JSON.parse(G.snap); G.snap = JSON.stringify(G); sel.clear(); G.msg = 'Cards back in your hand.'; draw(); return; }
+  if (a === 'disc') {
+    if (!G.down[0] && G.melds[0].length) { say(`Your piles are worth ${tableTotal(0)}. You need ${need()} to lay down. Add more, or press Take back.`); return; }
+    const id = [...sel][0], c = G.hands[0].find(x => x.id === id);
+    if (discard(0, id)) { sel.clear(); G.msg = `You discarded the ${cname(c)}.`; if (afterPlay(0)) return; nextTurn(); } else draw();
+  }
+});
+$('again').addEventListener('click', () => { if (M && M.round > 0 && M.round < rounds) { $('over').hidden = true; dealRound(); } else newGame(); });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'hand-and-foot', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = [0, 0]; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+onSeg('opp', v => { nOpp = +v; press('opp', v); save(); newGame(); });
+onSeg('rounds', v => { rounds = +v; press('rounds', v); save(); newGame(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); });
+
+newGame();
+window.__hf = { get G() { return G; }, get M() { return M; }, nextTurn, afterPlay, endRound, newPile, addTo, discard, cpuMeld, cpuDiscard, canPickup, pickup, drawTwo };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

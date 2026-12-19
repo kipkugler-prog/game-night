@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line 'Em Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Line 'Em Up: play a card, drop a chip on a matching space, get five in a row */
+.leu{display:grid;gap:clamp(8px,2vw,14px)}
+.leu .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 8px;border-radius:12px;border:2px solid transparent}
+.leu .bar.on{border-color:#ffd23f;background:rgba(255,210,63,.12)}
+.leu .who{display:flex;align-items:center;gap:8px;font:400 21px/1 'Patrick Hand',cursive;color:#fff}
+.leu .dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 0 0 2px #fff}
+.leu .cpu .fan{--cw:clamp(18px,4.6vw,26px);--ov:-.5;padding-top:0}
+.leu .rowsc{font:800 13px Nunito,sans-serif;color:#d6f5e0;white-space:nowrap}
+.leu .rowsc i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-left:3px;vertical-align:-1px;border:2px solid #d6f5e0}
+.leu .rowsc i.got{background:#ffd23f;border-color:#ffd23f}
+.bd{display:grid;grid-template-columns:repeat(10,1fr);gap:clamp(2px,.5vw,4px);padding:clamp(5px,1.3vw,9px);border-radius:14px;background:linear-gradient(160deg,#2c3f66,#1b2945);box-shadow:0 0 0 3px #e8b04a,0 0 0 6px #1b2945,0 10px 24px -10px rgba(0,0,0,.6);margin:6px}
+.bd .c{position:relative;aspect-ratio:1;border:0;padding:0;margin:0;border-radius:clamp(3px,.8vw,6px);background:#fffdf8;cursor:default;-webkit-tap-highlight-color:transparent;font:inherit;color:inherit}
+.bd .c.qa{background:#fff6ec}.bd .c.qb{background:#eef5ff}
+.bd .c svg{display:block;width:100%;height:100%;pointer-events:none}
+.bd .c.free{background:radial-gradient(circle,#ffe58a,#e8b04a)}
+.bd .c.tgt{cursor:pointer;background:#d9ffe6;box-shadow:inset 0 0 0 3px #22b35e;animation:leuglow 1.1s ease-in-out infinite}
+.bd .c.dim svg{opacity:.45}
+.bd .c.last::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:3px solid #ffd23f;pointer-events:none}
+.bd .c:focus-visible{outline:3px solid #ffd23f;outline-offset:1px;z-index:2}
+.tok5{position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 42%),var(--cc);box-shadow:inset 0 -3px 0 rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.35);display:grid;place-items:center;pointer-events:none}
+.tok5::before{content:"";position:absolute;inset:22%;border-radius:50%;border:2px solid rgba(255,255,255,.55)}
+.tok5.lk::after{content:"★";color:#fff;font:900 clamp(9px,2.4vw,15px)/1 Nunito,sans-serif;text-shadow:0 1px 1px rgba(0,0,0,.5)}
+.tok5.new{animation:leudrop .35s cubic-bezier(.3,1.6,.5,1)}
+.tok5.win{animation:leuwin .9s ease-in-out infinite}
+.bd .c.rm{cursor:pointer;animation:leuglow 1.1s ease-in-out infinite}
+.bd .c.rm .tok5{box-shadow:0 0 0 3px #ff4b3e,0 0 12px #ff4b3e}
+.leu .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent;display:grid;gap:6px}
+.leu .me.on{border-color:#ffd23f;background:rgba(255,210,63,.1)}
+.leu .handrow{display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,2.5vw,18px);flex-wrap:wrap}
+.leu .hand{--cw:clamp(40px,10.5vw,62px);--ov:-.22;flex-wrap:nowrap}
+.leu .hand .cd{position:relative}
+.leu .hand .cd.dead{filter:grayscale(.85) brightness(.85)}
+.jb{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);padding:1px 5px;border-radius:6px;font:900 calc(var(--cw) * .17)/1.15 Nunito,sans-serif;color:#fff;white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.jb.w{background:#1d7a46}.jb.x{background:#d23a2e}.jb.d{background:#5a6476}
+.leu .piles{display:flex;align-items:flex-end;gap:10px;--cw:clamp(34px,8.5vw,48px)}
+.leu .piles .pl{display:grid;justify-items:center;gap:3px}
+.leu .acts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;min-height:0}
+.leu .actbtn{font:800 15px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:12px;padding:9px 18px;cursor:pointer;box-shadow:0 4px 0 #c99a00}
+.leu .actbtn.ghost{background:#fffdf8;box-shadow:0 4px 0 #b9c2cf}
+.chipsel{display:flex;gap:8px}
+.chipsel button{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #d5dce7;cursor:pointer;padding:0}
+.chipsel button[aria-pressed="true"]{box-shadow:0 0 0 3px #1d2330}
+@keyframes leuglow{50%{box-shadow:inset 0 0 0 3px #22b35e,0 0 10px 2px rgba(143,240,180,.9)}}
+@keyframes leudrop{0%{transform:translateY(-40%) scale(1.5);opacity:0}100%{transform:none;opacity:1}}
+@keyframes leuwin{50%{transform:scale(1.14)}}
+@media(prefers-reduced-motion:reduce){.bd .c.tgt,.bd .c.rm,.tok5.new,.tok5.win{animation:none}}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: "Line 'Em Up", mainWidth: '640px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-line-em-up';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'med';
+let need = [1, 2].includes(saved.need) ? saved.need : 1;
+const CHIPS = { green: ['#17a04a', 'Green'], red: ['#e0452f', 'Red'], orange: ['#ff8a1f', 'Orange'], blue: ['#1f6fe0', 'Blue'] };
+let myChip = CHIPS[saved.chip] ? saved.chip : 'green';
+let myName = saved.name || 'You';
+let wins = saved.wins || {};
+const CPU_NAME = 'Robo Rita';
+/* the computer takes red, or blue when you pick red */
+const cpuChip = () => myChip === 'red' ? 'blue' : 'red';
+const col = p => CHIPS[p === 0 ? myChip : cpuChip()][0];
+let G = null, T = null, busy = false;
+
+/* ---------- the board: our own layout ----------
+   10 x 10, four free star corners. Top-left mixes spades and hearts in a checkerboard,
+   top-right mixes diamonds and clubs; the bottom half is the top half turned upside down,
+   so every card (except jacks) shows up exactly twice. */
+const BOARD = Array(100).fill(null), CORNER = [0, 9, 90, 99];
+const RK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13];
+function fillQuad(c0, sEven, sOdd) {
+  const ev = [], od = [];
+  for (let r = 0; r < 5; r++) for (let c = c0; c < c0 + 5; c++) { const i = r * 10 + c; if (CORNER.includes(i)) continue; ((r + c) % 2 ? od : ev).push(i); }
+  ev.forEach((i, k) => BOARD[i] = { r: RK[k], s: sEven, q: c0 ? 'qb' : 'qa' });
+  od.forEach((i, k) => BOARD[i] = { r: RK[k], s: sOdd, q: c0 ? 'qb' : 'qa' });
+}
+fillQuad(0, 0, 1); fillQuad(5, 2, 3);
+for (let i = 0; i < 50; i++) if (BOARD[i]) BOARD[99 - i] = { ...BOARD[i] };
+const isCorner = i => CORNER.includes(i);
+const spotsFor = c => BOARD.map((b, i) => b && b.r === c.r && b.s === c.s ? i : -1).filter(i => i >= 0);
+
+/* every run of five spaces in a line */
+let VER = window.ClosetVersions ? ClosetVersions.get('line-em-up') : 'classic';
+const LEN = () => VER === 'fourrow' ? 4 : 5, SH = () => 5 - LEN(), RW = () => LEN() === 4 ? 'Four in a row' : 'Five in a row';
+const WINS = [], CW = Array.from({ length: 100 }, () => []);
+let builtLen = 0;
+function buildWins() {
+  const L = LEN(); if (L === builtLen) return; builtLen = L;
+  WINS.length = 0; CW.forEach(a => { a.length = 0; });
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const er = r + dr * (L - 1), ec = c + dc * (L - 1); if (er > 9 || ec < 0 || ec > 9) continue;
+    const w = [...Array(L).keys()].map(k => (r + dr * k) * 10 + c + dc * k); w.forEach(i => CW[i].push(WINS.length)); WINS.push(w);
+  }
+}
+buildWins();
+
+/* jacks: diamonds and clubs are wild, spades and hearts take a chip away */
+const isWild = c => c.r === 11 && (VER === 'nojacks' || c.s === 2 || c.s === 3);
+const isZap = c => c.r === 11 && VER !== 'nojacks' && (c.s === 0 || c.s === 1);
+
+$('top').innerHTML = `<div class="stat"><div><small>Your wins</small><b id="w0">0</b></div><div><small>Computer wins</small><b id="w1">0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Rows to win</span>${seg('need', [[1, '1 row', 'quick'], [2, '2 rows', 'longer']], need)}</div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <div><span class="lbl">Your chips</span><div class="chipsel" id="chipsel">${Object.entries(CHIPS).map(([k, [c, n]]) => `<button type="button" data-chip="${k}" aria-label="${n} chips" aria-pressed="${k === myChip}" style="background:${c}"></button>`).join('')}</div></div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Tap a card in your hand. Its two spaces on the board light up. Tap one to put your chip there.', 'Get five chips in a row: across, up and down, or slanting.', 'The four star corners count for everybody.', 'Jacks of diamonds and clubs are WILD: put a chip on any empty space.', 'Jacks of spades and hearts take one of the computer\'s chips away. Chips in a finished row are safe.', 'If both spaces for a card are taken, it\'s stuck. Swap it for a new card (once per turn).', 'After you play, you draw a new card.'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+CK.teach({ key: 'line-em-up', title: "Line 'Em Up", steps: [
+  { t: 'Get five in a row!', show: ['🔵', '🔵', '🔵', '🔵', '🔵'], p: 'Every space on the board shows a playing card. Play a card from your hand, then put your chip on a space with the same card. Five of your chips in a line wins: across, up and down, or slanting.' },
+  { t: 'Play a card, drop a chip', show: ['7H*', '→', '🔵'], p: 'Every card is on the board <b>two times</b>. Tap a card in your hand and its two spaces light up green. Tap the one you want. Then you draw a new card.' },
+  { t: 'Star corners are free', show: ['⭐', '🔵', '🔵', '🔵', '🔵'], p: 'The four star corners count as everybody\'s chip. A corner plus four of yours makes a row!' },
+  { t: 'Wild jacks', show: ['JD*', 'JC*'], p: 'The jacks of <b>diamonds</b> and <b>clubs</b> are wild. Put your chip on <b>any</b> empty space. They say WILD on them.' },
+  { t: 'Take-away jacks', show: ['JS*', 'JH*', '→', '🔴', 'X'], p: 'The jacks of <b>spades</b> and <b>hearts</b> take away one of the computer\'s chips. Great for stopping it right before it gets five! Chips in a finished row (with a star) are safe.' },
+  { t: 'Stuck cards', show: ['9C', '→', 'back'], p: 'If both spaces for a card already have chips, that card is stuck and turns gray. Tap it and press <b>Swap</b> to trade it for a new card. You can swap once each turn.' },
+  { t: 'Ready?', p: 'Pick <b>1 row</b> for a quick game or <b>2 rows</b> for a longer one. Try the <b>Easy</b> computer first. Open this lesson again any time with the Teach me button.' }
+] });
+const key = () => need + lvl;
+const save = () => store.set(K, { lvl, need, chip: myChip, name: myName, wins });
+const nameOf = p => p === 0 ? (myName || 'You') : CPU_NAME;
+function say(m) { $('status').textContent = m; }
+
+function newDeck() { let uid = 0; return CK.shuffle([...CK.deck(), ...CK.deck()].map(c => ({ ...c, u: uid++ }))); }
+function newGame() {
+  clearTimeout(T); busy = false;
+  const d = newDeck();
+  G = { own: Array(100).fill(-1), lock: Array(100).fill(false), rows: [[], []], hands: [d.splice(0, 7), d.splice(0, 7)], deck: d, discard: [], turn: Math.random() < .5 ? 0 : 1, over: false, sel: null, swapped: false, last: -1, fresh: -1, passes: 0, winRows: null };
+  $('over').hidden = true;
+  say(G.turn === 0 ? 'You go first! Tap a card in your hand.' : `${CPU_NAME} goes first.`);
+  draw(); next();
+}
+
+function refill() { if (G.deck.length || G.discard.length < 2) return; const t = G.discard.pop(); G.deck = CK.shuffle(G.discard); G.discard = [t]; }
+function drawCard(p) { refill(); if (G.deck.length) G.hands[p].push(G.deck.pop()); }
+const dead = c => c.r !== 11 && spotsFor(c).every(i => G.own[i] >= 0);
+const mineAt = (p, i) => isCorner(i) || G.own[i] === p;
+
+/* did a placement finish a row (or two)? rows may share one chip */
+function checkRows(p, cell) {
+  let got = 0;
+  for (const wi of CW[cell]) {
+    const w = WINS[wi];
+    if (!w.every(i => mineAt(p, i))) continue;
+    if (G.rows[p].some(r => r.filter(i => w.includes(i)).length > 1)) continue;
+    G.rows[p].push(w); w.forEach(i => { if (!isCorner(i)) G.lock[i] = true; }); got++;
+  }
+  return got;
+}
+
+function finishTurn(p, card, msg) {
+  G.discard.push(card); drawCard(p); G.sel = null; G.passes = 0;
+  if (G.rows[p].length >= need) {
+    G.over = true; const k = key(); wins[k] = wins[k] || [0, 0]; wins[k][p]++; save();
+    G.winRows = G.rows[p].slice(-need); say(p === 0 ? (need > 1 ? 'Two rows! You win!' : RW() + '! You win!') : `${CPU_NAME} got ${RW().toLowerCase()}.`);
+    draw(); T = setTimeout(() => end(p), 1300); return;
+  }
+  say(msg); G.turn = 1 - p; G.swapped = false; draw(); next();
+}
+function place(p, hi, cell) {
+  const card = G.hands[p].splice(hi, 1)[0];
+  G.own[cell] = p; G.last = cell; G.fresh = cell;
+  const got = checkRows(p, cell), who = p === 0 ? 'You' : CPU_NAME;
+  let msg = isWild(card) ? `${who} played a wild jack.` : `${who} played the ${CK.label(card)}.`;
+  if (got) msg = p === 0 ? (need > 1 ? `That's a row! ${need - G.rows[0].length} more to go.` : 'Row!') : `${CPU_NAME} finished a row!`;
+  finishTurn(p, card, msg);
+}
+function zap(p, hi, cell) {
+  const card = G.hands[p].splice(hi, 1)[0];
+  G.own[cell] = -1; G.last = cell; G.fresh = -1;
+  finishTurn(p, card, p === 0 ? 'Zap! You took away a chip.' : `${CPU_NAME} used a jack to take away one of your chips!`);
+}
+function swapDead(p, hi) {
+  const c = G.hands[p].splice(hi, 1)[0]; G.discard.push(c); drawCard(p); G.swapped = true; G.sel = null;
+  return c;
+}
+
+function end(p) {
+  $('wt').textContent = p === 0 ? 'You win!' : `${CPU_NAME} wins`;
+  $('wt').style.color = p === 0 ? '#1d7a46' : '';
+  $('ws').textContent = p === 0 ? `You lined up ${need === 1 ? RW().toLowerCase() : 'two rows'}!` : `Rows: you ${G.rows[0].length}, ${CPU_NAME} ${G.rows[1].length}. Try again!`;
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+/* ---------- the computer ---------- */
+const W_OWN = [0, 1, 6, 40, 400, 100000];
+const W_BLK = [0, 1, 5, 30, 3000, 3000];
+function cellScore(p, i) {
+  let s = 0;
+  for (const wi of CW[i]) {
+    const w = WINS[wi]; let a = 0, b = 0, k = 0;
+    for (const j of w) { if (j === i) continue; if (isCorner(j)) k++; else if (G.own[j] === p) a++; else if (G.own[j] === 1 - p) b++; }
+    if (b === 0 && !G.rows[p].some(r => r.filter(j => w.includes(j)).length > 1)) s += W_OWN[Math.min(5, a + k + 1 + SH())];
+    if (a === 0 && b > 0) s += W_BLK[Math.min(5, b + k + SH())];
+  }
+  const r = Math.floor(i / 10), c = i % 10; return s + (4.5 - Math.abs(r - 4.5) + 4.5 - Math.abs(c - 4.5)) * .3;
+}
+function zapScore(p, i) {
+  const o = 1 - p; let s = 0;
+  for (const wi of CW[i]) {
+    const w = WINS[wi]; let a = 0, b = 0, k = 0;
+    for (const j of w) { if (isCorner(j)) k++; else if (G.own[j] === p) a++; else if (G.own[j] === o) b++; }
+    if (a === 0) s += W_BLK[Math.min(5, b + k + SH())];
+    else if (b === 1) s += W_OWN[Math.min(5, a + k + SH())] * .5;
+  }
+  return s;
+}
+function cpuMove(p) {
+  const h = G.hands[p], moves = [];
+  h.forEach((c, hi) => {
+    if (c.r !== 11) spotsFor(c).forEach(i => { if (G.own[i] < 0) moves.push({ t: 'n', hi, i, s: cellScore(p, i) }); });
+  });
+  const empties = BOARD.map((_, i) => i).filter(i => !isCorner(i) && G.own[i] < 0);
+  const wi = h.findIndex(isWild), zi = h.findIndex(isZap);
+  let bestW = null, bestZ = null;
+  if (wi >= 0) for (const i of empties) { const s = cellScore(p, i); if (!bestW || s > bestW.s) bestW = { t: 'n', hi: wi, i, s }; }
+  if (zi >= 0) for (let i = 0; i < 100; i++) if (G.own[i] === 1 - p && !G.lock[i]) { const s = zapScore(p, i); if (!bestZ || s > bestZ.s) bestZ = { t: 'z', hi: zi, i, s }; }
+  if (lvl === 'easy') {
+    const all = moves.length ? moves : [bestW, bestZ].filter(Boolean);
+    if (!all.length) return null;
+    if (Math.random() < .35) return all.sort((a, b) => b.s - a.s)[0];
+    return all[Math.floor(Math.random() * all.length)];
+  }
+  if (lvl === 'med') moves.forEach(m => m.s *= .7 + Math.random() * .6);
+  moves.sort((a, b) => b.s - a.s);
+  const best = moves[0], bs = best ? best.s : -1;
+  const keep = lvl === 'hard' ? 1.6 : 2.5;
+  const opts = [best];
+  if (bestW && (!best || bestW.s >= 90000 || (bestW.s >= 2500 && bs < 2500) || bestW.s > bs * keep + 150)) opts.push(bestW);
+  if (bestZ && (!best || (bestZ.s >= 2500 && bs < 2500 && (!bestW || bestW.s < 2500)) || bestZ.s > bs * keep + 200)) opts.push(bestZ);
+  return opts.filter(Boolean).sort((a, b) => b.s - a.s)[0] || null;
+}
+
+function next() {
+  draw();
+  if (G.over) return;
+  const p = G.turn;
+  if (p === 0) {
+    const h = G.hands[0];
+    if (!h.length || (h.every(dead) && G.swapped)) { say('No card you can play. You pass.'); pass(0); }
+    return;
+  }
+  busy = true;
+  T = setTimeout(() => {
+    if (G.over) return;
+    const h = G.hands[p], di = h.findIndex(dead);
+    if (di >= 0) swapDead(p, di);
+    const m = cpuMove(p);
+    if (!m) { busy = false; say(`${CPU_NAME} can't play. Pass!`); pass(p); return; }
+    const c = h[m.hi], from = $('board').querySelector('.cpu .cd:last-child'), to = $('board').querySelector('.discard');
+    CK.fly(from, to, c, 340).then(() => { busy = false; if (G.over) return; m.t === 'z' ? zap(p, m.hi, m.i) : place(p, m.hi, m.i); });
+  }, 900);
+}
+function pass(p) {
+  G.passes++; G.sel = null;
+  if (G.passes >= 2) { G.over = true; draw(); $('wt').textContent = "It's a tie"; $('wt').style.color = ''; $('ws').textContent = 'Nobody can move.'; $('over').hidden = false; return; }
+  G.turn = 1 - p; G.swapped = false; T = setTimeout(next, 900);
+}
+
+/* ---------- drawing ---------- */
+const RTXT = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+function cellSVG(b) {
+  const red = b.s === 1 || b.s === 2, cl = red ? '#d23a2e' : '#1d2330', ten = b.r === 10;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><text x="20" y="18" text-anchor="middle" font-family="Nunito,system-ui,sans-serif" font-weight="900" font-size="${ten ? 14 : 17}" letter-spacing="${ten ? -1 : 0}" fill="${cl}">${RTXT[b.r]}</text>${CK.suit(b.s, 20, 28.5, 15)}</svg>`;
+}
+const STAR = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5l4.4 9.6 10.4 1.1-7.8 7 2.3 10.3L20 27.7 10.7 33l2.3-10.3-7.8-7 10.4-1.1z" fill="#fff" stroke="#b07a10" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const SUITN = ['spades', 'hearts', 'diamonds', 'clubs'];
+function draw() {
+  const myTurn = G.turn === 0 && !G.over && !busy, h = G.hands[0];
+  const sc = G.sel != null ? h[G.sel] : null;
+  let tg = new Set(), mode = '';
+  if (myTurn && sc) {
+    if (isZap(sc)) { mode = 'z'; G.own.forEach((o, i) => { if (o === 1 && !G.lock[i]) tg.add(i); }); }
+    else if (isWild(sc)) { G.own.forEach((o, i) => { if (o < 0 && !isCorner(i)) tg.add(i); }); }
+    else spotsFor(sc).forEach(i => { if (G.own[i] < 0) tg.add(i); });
+  }
+  const winSet = new Set((G.winRows || []).flat());
+  const cells = BOARD.map((b, i) => {
+    const o = G.own[i], t = tg.has(i);
+    const cls = ['c', b ? b.q : 'free', mode === 'z' ? (t ? 'rm' : '') : (t ? 'tgt' : ''), sc && !t && !isCorner(i) && mode !== 'z' && tg.size && tg.size < 20 ? 'dim' : '', i === G.last ? 'last' : ''].filter(Boolean).join(' ');
+    const lab = b ? `${CK.RNAME[b.r]} of ${SUITN[b.s]}` : 'Free star corner';
+    const chip = o >= 0 ? `<span class="tok5${G.lock[i] ? ' lk' : ''}${i === G.fresh ? ' new' : ''}${winSet.has(i) ? ' win' : ''}" style="--cc:${col(o)}"></span>` : '';
+    const st = o === 0 ? ', your chip' : o === 1 ? `, ${CPU_NAME}'s chip` : '';
+    return `<button type="button" class="${cls}" data-i="${i}" aria-label="${lab}${st}"${t ? '' : ' tabindex="-1"'}>${b ? cellSVG(b) : STAR}${chip}</button>`;
+  }).join('');
+  G.fresh = -1;
+  const dots = p => `<span class="rowsc">Rows${Array.from({ length: need }, (_, k) => `<i class="${k < G.rows[p].length ? 'got' : ''}"></i>`).join('')}</span>`;
+  const handHTML = h.map((c, i) => {
+    const dd = dead(c), cls = [G.sel === i ? 'sel' : '', myTurn && !dd && G.sel == null ? 'ok' : '', dd ? 'dead' : ''].filter(Boolean).join(' ');
+    const badge = isWild(c) ? '<span class="jb w">WILD</span>' : isZap(c) ? '<span class="jb x">TAKE</span>' : dd ? '<span class="jb d">STUCK</span>' : '';
+    return CK.html(c, { btn: true, cls, attrs: ` data-h="${i}"${myTurn ? '' : ' disabled'}` }).replace(/<\/button>$/, badge + '</button>');
+  }).join('');
+  let tip = G.over ? 'Game over' : !myTurn ? `${CPU_NAME}'s turn` : sc ? (dead(sc) ? 'This card is stuck' : mode === 'z' ? `Tap a ${CHIPS[cpuChip()][1].toLowerCase()} chip to take it` : isWild(sc) ? 'Tap any empty space' : 'Tap a green space') : 'Your turn: pick a card';
+  const top = G.discard[G.discard.length - 1];
+  $('board').innerHTML = `<div class="felt leu">
+    <div class="bar cpu${G.turn === 1 && !G.over ? ' on' : ''}"><span class="who"><span class="dot" style="background:${col(1)}"></span>${CPU_NAME}</span><div class="fan">${G.hands[1].map(() => CK.html(null)).join('')}</div>${dots(1)}</div>
+    <div class="bd" id="bd">${cells}</div>
+    <div class="me${myTurn ? ' on' : ''}">
+      <div class="bar"><span class="who"><span class="dot" style="background:${col(0)}"></span>${esc(myName || 'You')}</span><span class="tag">${tip}</span>${dots(0)}</div>
+      <div class="handrow"><div class="fan hand">${handHTML}</div>
+        <div class="piles"><div class="pl"><div class="stack">${G.deck.length ? CK.html(null) + `<span class="cnt">${G.deck.length}</span>` : '<div class="slot">∅</div>'}</div><span class="tag">Draw</span></div>
+        <div class="pl"><div class="stack discard">${top ? CK.html(top, { cls: 'pop' }) : '<div class="slot"></div>'}</div><span class="tag">Played</span></div></div></div>
+      ${myTurn && sc ? `<div class="acts">${dead(sc) ? (G.swapped ? '<span class="tag">You already swapped this turn.</span>' : '<button class="actbtn" id="swap" type="button">Swap this stuck card</button>') : ''}<button class="actbtn ghost" id="unsel" type="button">Pick a different card</button></div>` : ''}
+    </div>
+  </div>`;
+  const w = wins[key()] || [0, 0]; $('w0').textContent = w[0]; $('w1').textContent = w[1];
+}
+
+$('board').addEventListener('click', e => {
+  if (!G || G.over || G.turn !== 0 || busy) return;
+  if (e.target.closest('#unsel')) { G.sel = null; say('Pick a card from your hand.'); draw(); return; }
+  if (e.target.closest('#swap')) {
+    const old = swapDead(0, G.sel), nc = G.hands[0][G.hands[0].length - 1];
+    say(`Swapped the stuck ${CK.label(old)}${nc ? ` for the ${CK.label(nc)}` : ''}. Now play a card.`); draw();
+    if (!G.hands[0].length || G.hands[0].every(dead)) { say('Still no card you can play. You pass.'); pass(0); }
+    return;
+  }
+  const hb = e.target.closest('[data-h]');
+  if (hb) {
+    const i = +hb.dataset.h, c = G.hands[0][i];
+    G.sel = G.sel === i ? null : i;
+    if (G.sel != null) say(dead(c) ? `Both ${CK.label(c)} spaces are taken. Swap it for a new card.` : isZap(c) ? 'Take-away jack! Tap one of the computer\'s chips to remove it.' : isWild(c) ? 'Wild jack! Tap any empty space.' : `Tap one of the green spaces for the ${CK.label(c)}.`);
+    draw(); return;
+  }
+  const cb = e.target.closest('.bd [data-i]'); if (!cb) return;
+  const i = +cb.dataset.i;
+  if (G.sel == null) {
+    const b = BOARD[i];
+    say(b ? (G.own[i] >= 0 ? 'That space is taken.' : `To go here, play the ${CK.label(b)} (or a wild jack). Pick a card first.`) : 'Star corners are free for everyone. You never put a chip there.');
+    return;
+  }
+  if (cb.classList.contains('tgt')) {
+    const hi = G.sel, el = $('board').querySelector(`[data-h="${hi}"]`);
+    busy = true; CK.fly(el, $('board').querySelector('.discard'), G.hands[0][hi], 260).then(() => { busy = false; place(0, hi, i); });
+    return;
+  }
+  if (cb.classList.contains('rm')) {
+    const hi = G.sel, el = $('board').querySelector(`[data-h="${hi}"]`);
+    busy = true; CK.fly(el, $('board').querySelector('.discard'), G.hands[0][hi], 260).then(() => { busy = false; zap(0, hi, i); });
+    return;
+  }
+  const c = G.hands[0][G.sel];
+  say(isZap(c) ? (G.own[i] === 1 && G.lock[i] ? 'That chip is in a finished row, so it\'s safe.' : 'Tap one of the computer\'s chips.') : 'That space doesn\'t match your card. Tap a green space.');
+});
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'line-em-up', onPick: id => { VER = id; buildWins(); newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+$('chipsel').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (!b) return; myChip = b.dataset.chip; for (const x of $('chipsel').children) x.setAttribute('aria-pressed', x === b); save(); draw(); });
+onSeg('need', v => { need = +v; press('need', v); save(); newGame(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); draw(); });
+
+newGame();
+window.__leu = { get G() { return G; }, BOARD, WINS, place, cpuMove, draw, next };
+}
+</script>
+<script src="closet-music.js"></script>
+<script src="closet-looks.js"></script>
+</body>
+</html>

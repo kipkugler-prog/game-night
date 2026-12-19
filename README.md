@@ -7,3 +7,8 @@ Games: Trivia Showdown (Stick of Joseph, Money Smarts, Big World), Name That Ide
 - All questions live in `content.js`. Edit it and push to change them.
 - `?dev=1` on either page uses a local test server instead of the live database.
 - Game Night shares the realtime database with Pinewood Party (rooms are separate).
+
+## Game shelf (`play/`)
+Copies of the Game Closet games (minus the family-only ones) that run on their own in any browser:
+card games, quick games, chess, the trivia and study-book games, Lightbulb and more. `play/index.html`
+is the shelf. Linked from the phone join page and the TV lobby ("Game shelf").

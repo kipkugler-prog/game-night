@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Speed: a race to empty your hand onto two middle piles, one higher or one lower, on green felt */
+.sp{display:grid;gap:clamp(10px,2.4vw,18px);--cw:clamp(50px,14.5vw,84px)}
+.sp .who{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sp .who b{font:400 22px/1 'Patrick Hand',cursive;color:#fff}
+.sp .mid{display:flex;justify-content:center;align-items:center;gap:clamp(6px,2vw,16px)}
+.sp .mid .gap{width:clamp(4px,3vw,22px)}
+.sp .hand{display:flex;justify-content:center;gap:clamp(4px,1.4vw,10px);min-height:calc(var(--cw) * 1.4)}
+.sp .cpu{display:flex;justify-content:center;gap:clamp(4px,1.4vw,10px);--cw:clamp(34px,9vw,52px);min-height:calc(var(--cw) * 1.4)}
+.sp .pile.hit{animation:cdpop .28s ease-out}
+.sp .count{position:absolute;inset:0;display:grid;place-items:center;z-index:2;font:400 calc(var(--cw) * .5)/1 'Patrick Hand',cursive;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.5)}
+.sp .go{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:rgba(10,40,24,.55);border-radius:14px}
+.sp .go b{font:400 clamp(44px,10vw,72px)/1 'Patrick Hand',cursive;color:#ffd23f;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.sp .go button{font:800 20px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:14px;padding:14px 28px;cursor:pointer;box-shadow:0 5px 0 #c99a00}
+.keys{color:var(--soft);font-weight:700;margin:0;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Speed', mainWidth: '640px' });
+const { $, store, seg, onSeg, press, help } = Q;
+const K = 'closet-speed';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'easy';
+let hints = saved.hints !== false;
+let wins = saved.wins || [0, 0];
+const WAIT = { easy: 2600, med: 1600, hard: 950 };
+let G = null, cpuT = null, stuckT = null, goT = null;
+
+$('top').innerHTML = `<div class="scores"><div class="chip" style="--pc:#1f5bd8"><span class="nm">You</span><b class="sc" id="w0">0</b></div><div class="chip" style="--pc:#d63c2a"><span class="nm" id="cpuName">Computer</span><b class="sc" id="w1">0</b></div></div>`;
+$('below').innerHTML = `<p class="keys">Tap a card to play it. On a keyboard, press 1 to 5.</p>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer speed</span>${seg('lvl', [['easy', 'Slow'], ['med', 'Medium'], ['hard', 'Fast']], lvl)}</div>
+  <div><span class="lbl">Light up cards I can play</span>${seg('hints', [['on', 'On'], ['off', 'Off']], hints ? 'on' : 'off')}</div>
+  <button class="linkbtn" id="reset" type="button">Reset the score</button>
+  ${help(['Both players play at the same time. No turns!', 'Play a card from your hand onto either middle pile if it is one higher or one lower. A 7 can go on a 6 or an 8.', 'Ace and King count as next to each other, so an Ace can go on a King or a 2.', 'Your hand fills back up to 5 from your pile after every card you play.', 'When nobody can play, a new card flips onto each middle pile from the side piles.', 'The first player to play every card in their hand and pile wins.'])}`;
+
+const save = () => store.set(K, { lvl, hints, wins });
+let paused = false;
+CK.teach({ key: 'speed', title: 'Speed', onOpen: () => { paused = true; clearTimeout(cpuT); clearTimeout(stuckT); }, onClose: () => { paused = false; if (G && G.live) { cpuLoop(); checkStuck(); } }, steps: [
+  { t: 'Race to empty your hand', show: ['3C', '9D', 'QH', '5S', 'AD'], p: 'You and the computer each get 5 cards in your hand and a pile of 15 more. The first one to play every single card wins!' },
+  { t: 'One up or one down', show: ['6H', '→', '7S*', 'or', '5D*'], p: 'There are two piles in the middle. You can put a card on a pile if it is one number higher or one number lower. On a 6 you can play a 7 or a 5. The color and suit don\'t matter.' },
+  { t: 'Ace and King are neighbors', show: ['KS', '→', 'AH*', 'or', 'QD*'], p: 'The numbers go around in a circle, so an Ace can go on a King, and a King can go on an Ace. Jack is 11, Queen is 12, King is 13.' },
+  { t: 'That one doesn\'t fit', show: ['6H', '→', '9C', 'X'], p: 'A 9 can\'t go on a 6 because they aren\'t next to each other. The cards in your hand that fit will glow green, so look for the glowing ones!' },
+  { t: 'No turns. Go fast!', show: ['8C*', '→', '9D'], p: 'Just tap a card to play it. You and the computer play at the same time, so be quick! Your hand fills back up to 5 from your pile every time you play.' },
+  { t: 'Stuck? Flip!', show: ['back', '→', '4C', '4D'], p: 'When nobody can play, a new card flips onto each middle pile from the side piles, and the race starts again.' },
+  { t: 'Ready?', p: 'Tap <b>Ready? Start!</b> to begin. For your first game, pick the <b>Slow</b> computer in the settings. You can open this lesson again any time with the Teach me button.' }
+] });
+let VER = window.ClosetVersions ? ClosetVersions.get('speed') : 'classic';
+const fits = (c, top) => { if (!top) return false; const d = Math.abs(c.r - top.r); return d === 1 || (d === 12 && VER !== 'nowrap') || (d === 0 && VER === 'match'); };
+const tops = () => G.center.map(p => p[p.length - 1]);
+const canPlay = who => G[who].hand.some(c => tops().some(t => fits(c, t)));
+const refill = who => { const P = G[who]; while (P.hand.length < 5 && P.draw.length) P.hand.push(P.draw.pop()); };
+
+function newGame() {
+  clearTimeout(cpuT); clearTimeout(stuckT); clearTimeout(goT);
+  const d = CK.shuffle(CK.deck());
+  G = { me: { hand: d.splice(0, 5), draw: d.splice(0, 15) }, cpu: { hand: d.splice(0, 5), draw: d.splice(0, 15) }, side: [d.splice(0, 5), d.splice(0, 5)], center: [[], []], over: false, live: false, start: d };
+  $('over').hidden = true; $('status').textContent = '';
+  draw();
+  $('board').querySelector('.go').innerHTML = `<button type="button" id="ready">Ready? Start!</button>`;
+  $('ready').focus({ preventScroll: true });
+}
+function countdown() {
+  const go = $('board').querySelector('.go'); let n = 3;
+  const tick = () => {
+    if (n > 0) { go.innerHTML = `<b>${n}</b>`; n--; goT = setTimeout(tick, 600); return; }
+    go.innerHTML = '<b>Speed!</b>';
+    G.center = [[G.start[0]], [G.start[1]]]; G.live = true;
+    goT = setTimeout(() => { draw(); cpuLoop(); checkStuck(); }, 450);
+  };
+  tick();
+}
+
+function play(who, i, pile, el) {
+  const P = G[who], c = P.hand[i];
+  if (pile == null) pile = tops().findIndex(t => fits(c, t));
+  if (pile < 0 || !fits(c, tops()[pile])) return false;
+  P.hand.splice(i, 1); G.center[pile].push(c); refill(who);
+  const target = $('board').querySelector(`.pile[data-p="${pile}"]`);
+  if (who === 'cpu') CK.fly(el, target, c, 300).then(() => draw(pile)); else draw(pile);
+  if (!P.hand.length && !P.draw.length) { finish(who); return true; }
+  checkStuck();
+  return true;
+}
+
+function cpuLoop() {
+  clearTimeout(cpuT);
+  if (!G.live || G.over || paused) return;
+  const t = WAIT[lvl] * (0.7 + Math.random() * 0.6);
+  cpuT = setTimeout(() => {
+    if (!G.live || G.over) return;
+    const P = G.cpu, ts = tops();
+    const opts = [];
+    P.hand.forEach((c, i) => ts.forEach((t, p) => { if (fits(c, t)) opts.push([i, p]); }));
+    if (opts.length) { const [i, p] = opts[Math.floor(Math.random() * opts.length)]; const el = $('board').querySelectorAll('.cpu .cd')[i]; play('cpu', i, p, el); }
+    cpuLoop();
+  }, t);
+}
+
+function checkStuck() {
+  clearTimeout(stuckT);
+  if (!G.live || G.over || paused || canPlay('me') || canPlay('cpu')) return;
+  stuckT = setTimeout(() => {
+    if (!G.live || G.over || canPlay('me') || canPlay('cpu')) return;
+    if (!G.side[0].length || !G.side[1].length) {
+      const all = CK.shuffle(G.center.flat().concat(G.side.flat()));
+      const h = Math.ceil(all.length / 2); G.side = [all.slice(0, h), all.slice(h)]; G.center = [[], []];
+      $('status').textContent = 'Shuffling the middle piles back in…';
+    } else $('status').textContent = 'Nobody can play. Flip!';
+    for (const p of [0, 1]) if (G.side[p].length) G.center[p].push(G.side[p].pop());
+    draw(0); draw(1); setTimeout(() => { if (!G.over) $('status').textContent = ''; }, 1400);
+    checkStuck();
+  }, 1100);
+}
+
+function finish(who) {
+  G.over = true; G.live = false; clearTimeout(cpuT); clearTimeout(stuckT);
+  wins[who === 'me' ? 0 : 1]++; save(); draw();
+  setTimeout(() => {
+    $('wt').textContent = who === 'me' ? 'You win!' : 'Computer wins';
+    $('wt').style.color = who === 'me' ? '#1d7a46' : '';
+    $('ws').textContent = who === 'me' ? 'You played every card. Speedy!' : `You had ${G.me.hand.length + G.me.draw.length} cards left. Try again?`;
+    $('again').textContent = 'Play again';
+    $('over').hidden = false;
+  }, 450);
+}
+
+function draw(hit) {
+  const ts = tops();
+  const pileHTML = p => { const t = G.center[p][G.center[p].length - 1]; return `<div class="stack pile${hit === p ? ' hit' : ''}" data-p="${p}">${t ? CK.html(t) : G.live ? '<div class="slot"></div>' : CK.html(null)}</div>`; };
+  const sideHTML = p => `<div class="stack">${G.side[p].length ? CK.html(null) + `<span class="count">${G.side[p].length}</span>` : '<div class="slot"></div>'}</div>`;
+  $('board').innerHTML = `<div class="felt sp">
+    <div class="who"><b>Computer</b><span class="tag">${G.cpu.draw.length} in pile</span></div>
+    <div class="cpu">${G.cpu.hand.map(() => CK.html(null)).join('')}</div>
+    <div class="mid">${sideHTML(0)}<span class="gap"></span>${pileHTML(0)}${pileHTML(1)}<span class="gap"></span>${sideHTML(1)}</div>
+    <div class="hand">${G.me.hand.map((c, i) => CK.html(c, { btn: true, cls: hints && G.live && ts.some(t => fits(c, t)) ? 'ok' : '', attrs: ` data-i="${i}"${G.live ? '' : ' disabled'}` })).join('')}</div>
+    <div class="who"><b>You</b><span class="tag">${G.me.draw.length} in pile</span></div>
+    ${G.live || G.over ? '' : '<div class="go"></div>'}
+  </div>`;
+  $('w0').textContent = wins[0]; $('w1').textContent = wins[1];
+}
+
+function tapCard(i) {
+  if (!G.live || G.over) return;
+  const el = $('board').querySelector(`.hand [data-i="${i}"]`);
+  if (!el) return;
+  if (!play('me', i, null, el)) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); }
+}
+$('board').addEventListener('click', e => {
+  if (e.target.closest('#ready')) { countdown(); return; }
+  const b = e.target.closest('.hand [data-i]'); if (b) tapCard(+b.dataset.i);
+});
+addEventListener('keydown', e => { if (/^[1-5]$/.test(e.key) && !e.target.closest('input')) tapCard(+e.key - 1); });
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'speed', onPick: id => { VER = id; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = [0, 0]; save(); draw(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); if (G && G.live) cpuLoop(); });
+onSeg('hints', v => { hints = v === 'on'; press('hints', v); save(); draw(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(cpuT); else if (G && G.live) cpuLoop(); });
+
+newGame();
+window.__speed = { get G() { return G; }, play, finish, countdown };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

@@ -44,6 +44,9 @@ function joinForm(c, err) {
       <p class="err" id="jerr" role="alert">${esc(err)}</p>
       <button class="go big" id="jgo" ${net ? '' : 'disabled'}>${net ? 'Join the game' : 'Connecting…'}</button>
     </div>
+    <nav class="jmore" aria-label="More on Game Night">
+      <a href="play/"><b>Game shelf</b><span>Card games, chess, trivia, Lightbulb and more. Play any time, no room code.</span></a>
+    </nav>
   </form>`;
   // room code: capital letters only, then hop to the name box
   const jc = $('#jc'), jn = $('#jn'), sel = $('#jl'), segs = $$('[data-lvl]');
