@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219e';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219e';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219e';
+import { connect } from './net.js?v=20261219f';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219f';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219f';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -264,10 +264,8 @@ function renderLobby() {
 }
 // the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
 const MENU = [
-  { name: 'Trivia & words', c: '#e2465d', ids: ['trivia', 'survey', 'hang', 'idea'] },
-  { name: 'Party games', c: '#c98a00', ids: ['truths', 'fibs', 'quip', 'doodle'] },
-  { name: 'Cards', c: '#1d8a86', ids: ['piles', 'heaps', 'eights', 'fish'] },
-  { name: 'Team games', c: '#2f7de2', ids: ['dots', 'four'] }
+  { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'fibs', 'quip', 'doodle', 'hang', 'idea'] },
+  { name: 'Cards & teams', c: '#1d8a86', ids: ['piles', 'heaps', 'eights', 'fish', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {
