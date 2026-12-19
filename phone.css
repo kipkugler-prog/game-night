@@ -311,7 +311,7 @@ body.phone:has(#jf) .hostlink{display:flex}
 .hhphone h3{margin:4px 0 0;font:600 17px var(--fd);text-align:center;color:#ffd23f}
 .hhphone .hhcount{margin:0;text-align:center;font-weight:800}
 .hhphone .hhcount b{font:600 26px var(--fd);color:#5fe0b5}
-.hhphone .hhrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,#1f7a4d,#155f3b 60%,#0e4529);border:3px solid #b8302a;justify-items:center}
+.hhphone .hhrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,var(--f1,#1f7a4d),var(--f2,#155f3b) 60%,var(--f3,#0e4529));border:3px solid var(--rim,#b8302a);justify-items:center}
 .hhphone .hhrow .hcard{--w:68px}
 .hhphone .hhrow.many .hcard{--w:62px}
 .hhphone .hhhand{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center;min-height:110px;align-items:center;padding:8px;border-radius:16px;background:var(--glass)}
@@ -372,3 +372,9 @@ body.phone:has(#jf) .hostlink{display:flex}
 .mcard.on .mpick{border-color:#f06d2f;background:rgba(240,109,47,.22)}
 .mbar{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:8px}
 .mbar button:disabled{opacity:.45}
+/* Memory Match */
+.mmphone .mmgrid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px;padding:10px;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,var(--f1),var(--f2) 60%,var(--f3));border:3px solid var(--rim);justify-items:center}
+.mmphone .mmgrid .hcard{--w:min(19vw,78px)}
+.mmphone .mmgrid[style*="--cols:6"] .hcard{--w:min(12.5vw,58px)}
+.mmphone button.hcard{cursor:pointer;padding:0}
+.mmphone button.hcard:active{transform:scale(.94)}

@@ -1,7 +1,8 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219n';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261219n';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219o';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261219o';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261219o';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -535,28 +536,31 @@ const piles = {
 // Everyone has 6 face-down piles of 4 Christmas cards on their phone; the middle cards are on the TV (and the phone).
 // Hold one pile at a time and swap a card with the middle. 4 of the same thing (any colors) finishes a pile. Finish all 6, then tap HEAPS!
 // A card is one number: item * 4 + color. Points: 500 per finished pile, 2,000 for the first HEAPS!
-const HH = () => window.HEAPS || { ITEMS: [], COLORS: [], CNAMES: [] };
+let HT = 'christmas'; // the picture style of the game being shown (set from g.theme)
+const HCOL = ['#d6453d', '#2f9a55', '#3b78d8', '#e0a92a'], HCN = ['red', 'green', 'blue', 'gold'];
 const hIt = c => Math.floor(c / 4), hCo = c => c % 4;
-const hName = c => (HH().ITEMS[hIt(c)] || [])[1] || '';
-const hCard = (c, cls = '', tag = 'span', attrs = '') => c == null || c < 0 ? `<${tag} class="hcard back ${cls}"${attrs}></${tag}>`
-  : `<${tag} class="hcard ${cls}"${attrs}${tag === 'button' ? ` type="button" aria-label="${esc(HH().CNAMES[hCo(c)] + ' ' + hName(c).toLowerCase())}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true">${(HH().ITEMS[hIt(c)] || [, , () => ''])[2](HH().COLORS[hCo(c)])}</svg><small>${esc(hName(c))}</small></${tag}>`;
+const hItem = c => artOf(HT).items[hIt(c)] || ['', ''];
+const hName = c => hItem(c)[0];
+const hCard = (c, cls = '', tag = 'span', attrs = '') => c == null || c < 0 ? `<${tag} class="hcard back ${cls}"${attrs}${tag === 'button' ? ' type="button"' : ''}></${tag}>`
+  : `<${tag} class="hcard em ${cls}" style="--hc:${HCOL[hCo(c)]}"${attrs}${tag === 'button' ? ` type="button" aria-label="${esc(HCN[hCo(c)] + ' ' + hName(c).toLowerCase())}"` : ''}><i aria-hidden="true">${hItem(c)[1]}</i><small>${esc(hName(c))}</small></${tag}>`;
 const hFull = pl => pl.every(c => hIt(c) === hIt(pl[0]));
 const heaps = {
   id: 'heaps', name: 'Holiday Heaps', color: '#b8302a', live: true, livePhase: 'race',
-  blurb: 'A Christmas race with no turns. Swap cards with the middle to make 6 piles of 4 matching Christmas things, then tap HEAPS! first.',
-  settings: [{ k: 'mid', label: 'Middle cards', opts: [['auto', 'Auto'], [4, '4'], [8, '8'], [12, '12']], def: 'auto' }],
+  blurb: 'A race with no turns. Swap cards with the middle to make 6 piles of 4 matching things, then tap HEAPS! first. Pick a picture style.',
+  settings: [{ k: 'theme', label: 'Pictures', opts: ART_OPTS, def: 'christmas' }, { k: 'mid', label: 'Middle cards', opts: [['auto', 'Auto'], [4, '4'], [8, '8'], [12, '12']], def: 'auto' }],
   check: () => '',
   start(H, o) {
     const us = H.online().slice(0, 20).map(p => p.uid), n = us.length;
     const mid = o.mid === 'auto' || !o.mid ? (n <= 3 ? 4 : n <= 8 ? 8 : 12) : +o.mid;
-    const items = shuffle(HH().ITEMS.map((_, i) => i)), sets = n * 6 + mid / 4;
+    HT = ART[o.theme] ? o.theme : 'christmas';
+    const items = shuffle(artOf(HT).items.map((_, i) => i)), sets = n * 6 + mid / 4;
     let deck = []; for (let k = 0; k < sets; k++) { const it = items[k % items.length]; for (let co = 0; co < 4; co++) deck.push(it * 4 + co); }
     deck = shuffle(deck);
     const piles = {}, done = {};
     for (const u of us) { piles[u] = Array.from({ length: 6 }, () => deck.splice(0, 4)); done[u] = [0, 0, 0, 0, 0, 0]; }
     const center = deck;
     for (const u of us) for (const pl of piles[u]) if (hFull(pl)) { const m = center.findIndex(c => hIt(c) !== hIt(pl[0])); [pl[3], center[m]] = [center[m], pl[3]]; }
-    H.S.g = { order: us, piles, done, center, ready: {}, feed: [], scores: {}, last: -1 };
+    H.S.g = { order: us, piles, done, center, ready: {}, feed: [], scores: {}, last: -1, theme: HT };
     H.phase('count', { auto: 5, view: {} });
   },
   next(H) {
@@ -565,7 +569,7 @@ const heaps = {
     if (S.phase === 'race') return H.finish(); // the host's Next / End button stops the race
   },
   onInput(H, u, v) {
-    const g = H.S.g; if (!g.piles[u]) return false;
+    const g = H.S.g; if (!g.piles[u]) return false; HT = g.theme || 'christmas';
     const done = arr(g.done[u]), P = H.P;
     if (v.op === 'shout') {
       if (!obj(g.ready)[u]) return false;
@@ -580,27 +584,27 @@ const heaps = {
     if (hFull(pl)) {
       done[p] = 1; g.done[u] = done; g.scores[u] = (g.scores[u] || 0) + 500;
       const d = done.filter(Boolean).length;
-      g.feed = [`${nameOf(P, u)} made a set of ${hName(pl[0]).toLowerCase()}s (${d} of 6)`, ...arr(g.feed)].slice(0, 4);
+      g.feed = [`${nameOf(P, u)} made a set: 4 × ${hName(pl[0])} (${d} of 6)`, ...arr(g.feed)].slice(0, 4);
       if (d >= 6) { g.ready = { ...obj(g.ready), [u]: 1 }; g.feed = [`${nameOf(P, u)} is ready to shout HEAPS!`, ...g.feed].slice(0, 4); }
     }
     return true;
   },
   tv(S, P) {
-    const g = S.g;
-    if (S.phase === 'count') return `<div class="center hhcount">${kicker('Holiday Heaps')}${big('Get ready to race!', 'huge')}<ol class="hhrules"><li>Tap one of your piles on your phone to pick it up.</li><li>Tap a card in your hand, then a middle card, to swap them.</li><li>4 of the same Christmas thing finishes a pile. Colors don’t matter!</li><li>Finish all 6 piles, then tap <b>HEAPS!</b> first.</li></ol></div>`;
+    const g = S.g; HT = (g && g.theme) || 'christmas';
+    if (S.phase === 'count') return `<div class="center hhcount">${kicker(`Holiday Heaps · ${artOf(HT).name}`)}${big('Get ready to race!', 'huge')}<ol class="hhrules"><li>Tap one of your piles on your phone to pick it up.</li><li>Tap a card in your hand, then a middle card, to swap them.</li><li>4 of the same thing finishes a pile. Colors don’t matter!</li><li>Finish all 6 piles, then tap <b>HEAPS!</b> first.</li></ol></div>`;
     const ppl = g.order.map(u => { const d = arr(g.done[u]); return `<li class="${obj(g.ready)[u] ? 'ready' : ''}">${avatar(P[u], 'sm')}<span class="nm">${esc(nameOf(P, u))}</span><span class="dots">${d.map(x => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span></li>`; }).join('');
-    return `<div class="hhwrap"><div class="hhmid"><h2>The middle</h2><div class="hhrow${g.center.length > 8 ? ' many' : ''}">${g.center.map((c, i) => hCard(c, i === g.last ? 'pop' : '')).join('')}</div><ul class="hhfeed">${arr(g.feed).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div><ul class="hhppl${g.order.length > 10 ? ' many' : ''}">${ppl}</ul></div>`;
+    return `<div class="hhwrap" style="${artVars(HT)}"><div class="hhmid"><h2>The middle</h2><div class="hhrow${g.center.length > 8 ? ' many' : ''}">${g.center.map((c, i) => hCard(c, i === g.last ? 'pop' : '')).join('')}</div><ul class="hhfeed">${arr(g.feed).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div><ul class="hhppl${g.order.length > 10 ? ' many' : ''}">${ppl}</ul></div>`;
   },
   loc: { key: '', held: -1, sel: null },
   phone(S, me, mine, P = {}) {
-    const g = S.g; if (!g || !g.piles || !g.piles[me]) return lookTV('Watching this one', 'You joined after the race started. Cheer from the couch!');
+    const g = S.g; HT = (g && g.theme) || 'christmas'; if (!g || !g.piles || !g.piles[me]) return lookTV('Watching this one', 'You joined after the race started. Cheer from the couch!');
     if (S.phase === 'count') return wait('Get ready!', 'Tap a pile to pick it up, then swap cards with the middle.', 'star');
     const L = this.loc; if (L.key !== S.key) { L.key = S.key; L.held = -1; L.sel = null; }
     const done = arr(g.done[me]); if (L.held >= 0 && done[L.held]) { L.held = -1; L.sel = null; }
     const held = L.held >= 0 ? arr(g.piles[me][L.held]) : null, want = new Set((held || []).map(hIt));
     const d = done.filter(Boolean).length;
     if (L.sel && L.sel.f === 'c' && g.center[L.sel.i] !== L.sel.c) L.sel = null;
-    return `<div class="hhphone">
+    return `<div class="hhphone" style="${artVars(HT)}">
       <p class="hhcount"><b>${d}</b> of 6 piles done</p>
       ${obj(g.ready)[me] ? '<button type="button" class="hhshout" data-hshout="1">HEAPS!</button>' : ''}
       <h3>The middle</h3>
@@ -1401,6 +1405,68 @@ function mashShow(subs) {
 
 if (typeof document !== 'undefined') document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#mashagain')) mashShow([...document.querySelectorAll('.mpair')].map(li => ({ s: (li.dataset.s || '').split(',') })).filter(x => x.s.length === 2)); });
 
+// ---------- Memory Match ----------
+// Cards lie face down on the TV, numbered. On your turn, tap two numbers on your phone. A pair = points and you go again.
+const MCOLS = { 8: 8, 12: 8, 18: 9 };
+const match = {
+  id: 'match', name: 'Memory Match', color: '#2a9bd6',
+  blurb: 'Cards lie face down on the TV. On your turn, tap two card numbers on your phone. Find a pair to score and go again!',
+  settings: [{ k: 'theme', label: 'Pictures', opts: ART_OPTS, def: 'christmas' }, { k: 'pairs', label: 'Cards', opts: [[8, '16 cards'], [12, '24 cards'], [18, '36 cards']], def: 12 }],
+  check: () => '',
+  fix(g) { g.cards = arr(g.cards); g.got = arr(g.got); g.order = arr(g.order); g.up = arr(g.up); g.scores = obj(g.scores); g.pairs = obj(g.pairs); },
+  start(H, o) {
+    const theme = ART[o.theme] ? o.theme : 'christmas', n = [8, 12, 18].includes(+o.pairs) ? +o.pairs : 12;
+    const items = shuffle(artOf(theme).items.map((_, i) => i)).slice(0, n);
+    const cards = shuffle(items.concat(items));
+    const order = shuffle(H.online().map(p => p.uid));
+    H.S.g = { theme, cards, got: cards.map(() => 0), order, turn: 0, up: [], scores: {}, pairs: {}, msg: '' };
+    this.go(H);
+  },
+  who(H) { const g = H.S.g, on = new Set(H.online().map(p => p.uid)); for (let k = 0; k < g.order.length; k++) { const u = g.order[(g.turn + k) % g.order.length]; if (on.has(u)) { g.turn = (g.turn + k) % g.order.length; return u; } } return g.order[g.turn % g.order.length]; },
+  go(H) { const g = H.S.g, who = this.who(H); H.phase('flip', { dur: 20, expect: [who], view: { who, n: g.got.filter(Boolean).length / 2 + 1, of: g.cards.length / 2 } }); },
+  next(H) {
+    const S = H.S, g = S.g; this.fix(g);
+    if (S.phase === 'flip') {
+      const who = S.view.who, free = g.cards.map((_, i) => i).filter(i => !g.got[i] && !g.up.includes(i));
+      const a = obj(H.inputs[who]).a, i = free.includes(a) ? a : free[Math.floor(Math.random() * free.length)];
+      g.up = g.up.concat([i]);
+      if (g.up.length < 2) return H.phase('flip', { dur: 20, expect: [who], view: { ...S.view } });
+      const [x, y] = g.up, hit = g.cards[x] === g.cards[y];
+      if (hit) { g.got[x] = who; g.got[y] = who; add(g, who, 300); g.pairs[who] = (g.pairs[who] || 0) + 1; }
+      return H.phase('look', { auto: hit ? 2.5 : 3, view: { who, hit: hit ? 1 : 0, gains: hit ? { [who]: 300 } : {} } });
+    }
+    if (S.phase === 'look') {
+      const hit = S.view.hit; g.up = [];
+      if (g.got.every(Boolean)) {
+        const best = Math.max(...Object.values(g.pairs)), top = Object.keys(g.pairs).filter(u => g.pairs[u] === best);
+        top.forEach(u => add(g, u, 500));
+        H.finish(); H.S.view.champ = top.length > 1 ? `A tie! ${top.map(u => nameOf(H.P, u)).join(' & ')} found ${best} pairs each` : `${nameOf(H.P, top[0])} found the most pairs (${best})!`; return;
+      }
+      if (!hit) g.turn = (g.turn + 1) % g.order.length;
+      return this.go(H);
+    }
+  },
+  cardHTML(g, i, { tag = 'span', attrs = '' } = {}) {
+    const up = g.up.includes(i), got = g.got[i];
+    if (up || got) { HT = g.theme; return hCard(g.cards[i] * 4 + (g.cards[i] % 4), (got ? 'got ' : 'up ') + 'flip', tag, attrs); }
+    return `<${tag} class="hcard back mnum"${tag === 'button' ? ' type="button"' : ''}${attrs}><b>${i + 1}</b></${tag}>`;
+  },
+  tv(S, P) {
+    const g = S.g, v = S.view; this.fix(g);
+    const cols = MCOLS[g.cards.length / 2] || 8;
+    const ppl = g.order.map(u => `<li class="${u === v.who ? 'now' : ''}">${avatar(P[u], 'sm')}<span class="nm">${esc(nameOf(P, u))}</span><b>${g.pairs[u] || 0}</b></li>`).join('');
+    const line = S.phase === 'look' ? (v.hit ? `${nameOf(P, v.who)} found a pair! Go again!` : 'Not a match. Remember them!') : `${nameOf(P, v.who)}’s turn: ${g.up.length ? 'pick one more card' : 'pick two cards'} on your phone`;
+    return `<div class="mmwrap" style="${artVars(g.theme)}"><div class="mmboard"><p class="mmline${S.phase === 'look' && v.hit ? ' hit' : ''}">${esc(line)}</p><div class="mmgrid" style="--cols:${cols};--rows:${Math.ceil(g.cards.length / cols)}">${g.cards.map((_, i) => this.cardHTML(g, i)).join('')}</div></div><ul class="mmppl${g.order.length > 10 ? ' many' : ''}"><li class="hd">Pairs</li>${ppl}</ul></div>`;
+  },
+  phone(S, me, mine, P = {}) {
+    const g = S.g, v = S.view; this.fix(g);
+    if (S.phase === 'look') { const p = obj(v.gains)[me]; return p ? resultPhone(true, p, 'You found a pair! Go again!', 'Match!') : lookTV(v.hit ? `${nameOf(P, v.who)} found a pair!` : 'Not a match', 'Remember where they are!'); }
+    if (v.who !== me) return waitWho(P[v.who], `${nameOf(P, v.who)}’s turn`, `Watch the TV and remember the cards! You have ${g.pairs[me] || 0} pairs.`);
+    if (mine) return wait('Flipping…', 'Look at the TV!', 'check');
+    return `<div class="pphone mmphone" style="${artVars(g.theme)}"><h2>Your turn!</h2><p class="pline">${g.up.length ? 'Pick one more card' : 'Pick two cards'}. The numbers match the TV.</p><div class="mmgrid ph" style="--cols:${g.cards.length > 24 ? 6 : 4}">${g.cards.map((_, i) => g.got[i] || g.up.includes(i) ? this.cardHTML(g, i) : this.cardHTML(g, i, { tag: 'button', attrs: ` data-choice="${i}"` })).join('')}</div></div>`;
+  }
+};
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -1421,5 +1487,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
-export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];
+export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, match, heaps, eights, fish, dots, four, hang };
+export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];

@@ -234,6 +234,11 @@ body:has(#jf) .hostlink{display:block}
 .hcard{--w:5em;position:relative;display:inline-grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;width:var(--w);aspect-ratio:5/7;padding:4%;border-radius:calc(var(--w) * .12);background:#fffaf0;border:2px solid #3a2a2a;box-shadow:0 .2em .5em rgba(0,0,0,.35);color:#3a2a2a;font:inherit;box-sizing:border-box}
 .hcard svg{width:94%;height:auto}
 .hcard small{font:800 calc(var(--w) * .12)/1.05 var(--fb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.hcard.back{background:repeating-linear-gradient(45deg,#c8352d 0 8px,#d8463c 8px 16px);border-color:#fffaf0;box-shadow:0 0 0 2px #3a2a2a,0 .2em .5em rgba(0,0,0,.35)}
-.hcard.back::after{content:'❄';position:absolute;inset:0;display:grid;place-items:center;color:#fffaf0;font-size:calc(var(--w) * .45)}
+.hcard.back{background:repeating-linear-gradient(45deg,var(--b1,#c8352d) 0 8px,var(--b2,#d8463c) 8px 16px);border-color:#fffaf0;box-shadow:0 0 0 2px #3a2a2a,0 .2em .5em rgba(0,0,0,.35)}
+.hcard.back::after{content:var(--mark,'❄');position:absolute;inset:0;display:grid;place-items:center;color:#fffaf0;font-size:calc(var(--w) * .45)}
 .hcard.pop{animation:pcdpop .45s cubic-bezier(.2,1.6,.4,1)}
+
+/* emoji picture cards (Holiday Heaps styles, Memory Match): Noto Color Emoji keeps them sharp on every screen */
+.hcard.em{background:linear-gradient(180deg,#fffdf6,#fff3dc);border:calc(var(--w) * .045) solid var(--hc,#3a2a2a);box-shadow:0 0 0 2px #3a2a2a,0 .2em .5em rgba(0,0,0,.35)}
+.hcard.em i{font-style:normal;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:calc(var(--w) * .62);line-height:1.15;filter:drop-shadow(0 calc(var(--w) * .02) calc(var(--w) * .03) rgba(0,0,0,.25))}
+.hcard.em small{color:#3a2a2a;background:var(--hc);color:#fff;border-radius:99px;padding:.05em .45em;max-width:100%}

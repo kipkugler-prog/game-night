@@ -1,7 +1,8 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219n';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219n';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219n';
+import { connect } from './net.js?v=20261219o';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219o';
+import { ART as PICS } from './cardart.js?v=20261219o';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219o';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -27,6 +28,7 @@ const ICON = {
   truths: '<path d="M4 6.5l2 2 3.5-3.5M4 13.5l2 2 3.5-3.5M4.5 18.5l4 4M8.5 18.5l-4 4M12.5 7h8M12.5 14h8M12.5 20.5h8"/>',
   hang: '<path d="M4 21h9M7 21V3h8v3"/><circle cx="15" cy="8.5" r="2.5"/><path d="M15 11v5M15 13l-2.5 2M15 13l2.5 2"/>',
   heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
+  match: '<rect x="2.5" y="4" width="8.5" height="12" rx="1.5"/><rect x="13" y="8" width="8.5" height="12" rx="1.5"/><path d="M5 10h3.5M15.5 14h3.5"/>',
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
 };
 const CARD = {
@@ -36,7 +38,8 @@ const CARD = {
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
   piles: { tag: 'Take over the castle', need: 'Take turns' },
-  heaps: { tag: 'A Christmas race, no turns', need: 'All at once' },
+  match: { tag: 'Find the pairs, pick a picture style', need: 'Take turns' },
+  heaps: { tag: 'A race, no turns. Pick a picture style', need: 'All at once' },
   eights: { tag: 'Match the suit or number. 8s are wild', need: 'Take turns' },
   fish: { tag: 'Got any 7s? Collect books of four', need: 'Take turns' },
   dots: { tag: 'Red team vs Blue team. Close the boxes', need: '2 teams' },
@@ -238,7 +241,7 @@ function renderLobby() {
       <div class="tonight" aria-label="Tonight’s topics"><h3>Tonight’s topics</h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
     </section>
     <section class="menu" aria-label="Games">
-      <div class="menutop"><h2 class="menuhead">Pick a game</h2><div class="mtabs" id="mtabs" role="tablist">${MENU.map((m, i) => `<button type="button" role="tab" class="mtab" data-pg="${i}" style="--mc:${m.c}">${esc(m.name)}<small>${m.ids.length}</small></button>`).join('')}</div><div class="pager"><button type="button" class="pgbtn" data-step="-1" aria-label="Previous games">‹</button><button type="button" class="pgbtn" data-step="1" aria-label="More games">›</button></div></div>
+      <div class="menutop"><h2 class="menuhead">Pick a game</h2><div class="mtabs" id="mtabs" role="tablist">${MENU.map((m, i) => `<button type="button" role="tab" class="mtab" data-pg="${i}" style="--mc:${m.c}">${esc(m.name)}<small>${m.ids.length}</small></button>`).join('')}</div><button type="button" class="topbtn" id="topbtn">📚 All topics</button><div class="pager"><button type="button" class="pgbtn" data-step="-1" aria-label="Previous games">‹</button><button type="button" class="pgbtn" data-step="1" aria-label="More games">›</button></div></div>
       <div id="cards" class="cards"></div>
     </section>
     <footer class="lobbyfoot"><div id="cstatus" class="cstatus"></div></footer>
@@ -248,6 +251,7 @@ function renderLobby() {
     const g = GAMES[id], c = CARD[id] || { tag: '', need: '' }, pg = Math.max(0, MENU.findIndex(m => m.ids.includes(id)));
     return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3><span class="gwm" aria-hidden="true">${svgIcon(id)}</span></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
   }).join('');
+  $('#topbtn').onclick = showTopics;
   $('#cards').onclick = e => {
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
     const id = b.dataset.play, card = b.closest('.gcard'), opts = {};
@@ -267,7 +271,7 @@ function renderLobby() {
 // the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
 const MENU = [
   { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'hang'] },
-  { name: 'Cards & more', c: '#1d8a86', ids: ['idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four'] }
+  { name: 'Cards & more', c: '#1d8a86', ids: ['match', 'heaps', 'idea', 'eights', 'fish', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {
@@ -334,3 +338,21 @@ $('#newroom').onclick = e => {
   else { b.dataset.arm = '1'; b.textContent = 'Tap again for a new room code'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New room'; }, 3000); }
 };
 boot();
+
+// a popup with every trivia topic and picture style (the lobby has no room to list them all)
+function showTopics() {
+  if ($('#topics')) return;
+  const chip = (name, color, n) => `<span style="--c:${color}">${esc(name)}${n ? `<small>${Number(n).toLocaleString()}</small>` : ''}</span>`;
+  const cats = arr(C && C.categories).map(c => { const d = DECKS.find(x => x.id === c.id); const n = d ? d.n : arr(C.trivia).filter(t => t.cat === c.id).length; return chip(c.name, c.color, n); }).join('');
+  const styles = Object.values(PICS).map(a => chip(a.name + ' ' + a.items[0][1], a.felt[1])).join('');
+  const fibs = [['Weird but true', '#7b1fa2'], ['Animals', '#2e7d32'], ['Food', '#ef6c00'], ['History', '#8d6e63'], ['Money', '#1d8a86']].map(([n, c]) => chip(n, c)).join('');
+  const box = document.createElement('div');
+  box.id = 'topics'; box.className = 'topics'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'All topics');
+  box.innerHTML = `<div class="topicsbox"><button type="button" class="topx" aria-label="Close">✕</button><h2>Tonight’s topics</h2><h3>Trivia topics <small>(Trivia Showdown, Hangman)</small></h3><p class="tchips">${cats}</p><h3>Picture styles <small>(Memory Match, Holiday Heaps)</small></h3><p class="tchips">${styles}</p><h3>Fake Out packs</h3><p class="tchips">${fibs}</p></div>`;
+  document.body.appendChild(box);
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); close(); } };
+  box.onclick = e => { if (e.target === box || e.target.closest('.topx')) close(); };
+  document.addEventListener('keydown', key);
+  box.querySelector('.topx').focus();
+}
