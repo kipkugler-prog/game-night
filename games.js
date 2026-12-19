@@ -423,7 +423,7 @@ const piles = {
     H.S.g.msg = `${this.who(H.P, H.S.g, H.S.g.turn)} goes first. The first card played picks the team colors.`;
     this.turn(H);
   },
-  who: (P, g, i) => g.seats[i] === 'cpu' ? 'Pinecone Pete' : nameOf(P, g.seats[i]),
+  who: (P, g, i) => g.seats[i] === 'cpu' ? 'Robo Rex' : nameOf(P, g.seats[i]),
   team(P, g, t) { const c = g.tred[t]; return g.duel ? this.who(P, g, t) : c === -1 ? `Team ${t + 1}` : `${c ? 'Red' : 'Black'} team`; },
   score(H) { const g = H.S.g; g.scores = {}; g.seats.forEach((u, i) => { if (u !== 'cpu') g.scores[u] = pTeamScore(g, i % 2) * 100; }); },
   turn(H) {
