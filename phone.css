@@ -331,3 +331,14 @@ body.phone:has(#jf) .hostlink{display:flex}
 .jmore{display:grid;gap:10px;margin-top:16px}
 .jmore a{display:block;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:inherit;text-decoration:none}
 .jmore b{display:block;font-size:1.05rem;color:var(--pop,#ffd23f)}.jmore span{display:block;font-size:.9rem;opacity:.85;margin-top:2px}
+/* Crazy Eights + Go Fish on phones */
+.etop{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:var(--glass)}
+.etop .pcd{--w:54px;flex:none}.etop p{margin:0;font-weight:700}
+.esuit.sm{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#fffdf8;color:#1d2330;font-size:26px}.esuit.sm.r{color:#d23a2e}
+.esuits{display:grid;grid-template-columns:1fr 1fr;gap:8px}.esuits .phint{grid-column:1/-1}
+.esb{display:flex;flex-direction:column;align-items:center;padding:10px;border:0;border-radius:14px;background:#fffdf8;color:#1d2330;font-size:30px;line-height:1}.esb.r{color:#d23a2e}.esb small{font:700 13px var(--fb);margin-top:4px}
+.edraw.ghost{min-height:44px}
+.pcb.fr{display:flex;padding:0 6px 0 0}.pcb.fr .pcd{--w:42px;margin-right:-20px}.pcb.fr .pcd:last-child{margin-right:0}
+.pcb.fr:disabled{opacity:1}
+.fwho{display:grid;gap:8px}
+.fask{display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-radius:14px;background:#fffdf8;color:#1d2330;font:700 17px var(--fb);text-align:left}.fask span{flex:1}.fask small{opacity:.7;font-size:13px}

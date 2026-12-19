@@ -479,14 +479,14 @@ const piles = {
   teams(g, P, cur) {
     return [0, 1].map(t => {
       const mem = g.seats.map((u, i) => [u, i]).filter(([, i]) => i % 2 === t), col = g.tred[t];
-      return `<div class="pteam${col === -1 ? '' : col ? ' red' : ' blk'}"><header><h3>${esc(this.team(P, g, t))}</h3><b>${pTeamScore(g, t)}</b></header>${g.duel ? '' : ''}<ul>${mem.map(([u, i]) => `<li class="${i === cur ? 'on' : ''}">${u === 'cpu' ? '<span class="av sm cpu" aria-hidden="true">🌲</span>' : avatar(P[u], 'sm')}<span class="nm">${esc(this.who(P, g, i))}</span><span class="pc">${g.hands[i].length} cards</span></li>`).join('')}</ul>${g.caught[t].length ? `<p class="pcaught">From passes: ${g.caught[t].map(c => pCard(c, 'xs')).join('')}</p>` : ''}</div>`;
+      return `<div class="pteam${col === -1 ? '' : col ? ' red' : ' blk'}"><header><h3>${esc(this.team(P, g, t))}</h3><b>${pTeamScore(g, t)}</b></header>${g.duel ? '' : ''}<ul>${mem.map(([u, i]) => `<li class="${i === cur ? 'on' : ''}">${u === 'cpu' ? '<span class="av sm cpu" aria-hidden="true">🤖</span>' : avatar(P[u], 'sm')}<span class="nm">${esc(this.who(P, g, i))}</span><span class="pc">${g.hands[i].length} cards</span></li>`).join('')}</ul>${g.caught[t].length ? `<p class="pcaught">From passes: ${g.caught[t].map(c => pCard(c, 'xs')).join('')}</p>` : ''}</div>`;
     }).join('');
   },
   tv(S, P) {
     const g = S.g; this.fix(g); const v = S.view, cur = v.cur;
     const colorLine = g.tred[0] === -1 ? 'The first card played picks the colors.' : g.duel ? `${this.who(P, g, 0)} collects ${pColor(!g.tred[0])} cards · ${this.who(P, g, 1)} collects ${pColor(!g.tred[1])} cards` : 'Each team collects the OTHER color under its own color.';
     return `<div class="pwrap"><aside class="pside">${kicker(g.duel ? (g.rest.length ? 'Head to head · deal 1 of 2' : g.deal === 2 ? 'Head to head · deal 2 of 2' : 'Head to head') : `${g.seats.length} players · 2 teams`)}${this.teams(g, P, cur)}<p class="prule">${esc(colorLine)}</p></aside>
-      <div class="pmid"><div class="pturn">${g.seats[cur] === 'cpu' ? '<span class="av lg cpu" aria-hidden="true">🌲</span>' : avatar(P[g.seats[cur]], 'lg')}<h2>${esc(this.who(P, g, cur))}’s turn</h2></div>${this.castle(g, v.last)}<p class="pmsg">${esc(v.msg || '')}</p></div></div>`;
+      <div class="pmid"><div class="pturn">${g.seats[cur] === 'cpu' ? '<span class="av lg cpu" aria-hidden="true">🤖</span>' : avatar(P[g.seats[cur]], 'lg')}<h2>${esc(this.who(P, g, cur))}’s turn</h2></div>${this.castle(g, v.last)}<p class="pmsg">${esc(v.msg || '')}</p></div></div>`;
   },
   phone(S, me, mine, P = {}) {
     const g = S.g; this.fix(g); const v = S.view, seat = g.seats.indexOf(me);
@@ -626,6 +626,225 @@ const heaps = {
   }
 };
 
+// ---------- shared helpers for turn-based card games on the TV (hands live on the phones) ----------
+const cSeats = H => { const hum = H.online().slice(0, 10).map(p => p.uid); return hum.length === 1 ? [hum[0], 'cpu'] : hum; };
+const cWho = (P, g, i) => g.seats[i] === 'cpu' ? 'Robo Rex' : nameOf(P, g.seats[i]);
+const cAv = (P, u, sz = 'sm') => u === 'cpu' ? `<span class="av ${sz} cpu" aria-hidden="true">🤖</span>` : avatar(P[u], sz);
+const cAway = (H, u) => u === 'cpu' || !(H.P[u] && H.P[u].online !== false);
+const cDeck = n => shuffle(Array.from({ length: 52 * n }, (_, i) => ({ r: i % 13 + 1, s: Math.floor(i / 13) % 4 })));
+const cSort = h => h.sort((a, b) => a.s - b.s || a.r - b.r);
+
+// ---------- Crazy Eights ----------
+// Match the top card by suit or number. 8s are wild and pick the next suit. First to empty their hand wins the round.
+const E_PTS = c => c.r === 8 ? 50 : c.r >= 11 ? 10 : c.r;
+const eights = {
+  id: 'eights', name: 'Crazy Eights', color: '#e2462f',
+  blurb: 'Match the top card by suit or number. 8s are wild. Your hand is on your phone; the first to play every card wins.',
+  settings: [{ k: 'n', label: 'Rounds', opts: [[1, '1'], [2, '2'], [3, '3']], def: 1 }],
+  check: () => '',
+  fix(g) { g.seats = arr(g.seats); const hs = obj(g.hands); g.hands = g.seats.map((_, i) => arr(hs[i])); g.deck = arr(g.deck); g.pile = arr(g.pile); g.scores = obj(g.scores); g.wins = obj(g.wins); },
+  start(H, o) {
+    const seats = cSeats(H);
+    H.S.g = { seats, rounds: +o.n || 1, round: 0, scores: {}, wins: {} };
+    this.deal(H);
+  },
+  deal(H) {
+    const g = H.S.g, n = g.seats.length, deck = cDeck(n > 5 ? 2 : 1), per = n <= 2 ? 7 : 5;
+    g.hands = g.seats.map(() => cSort(deck.splice(0, per)));
+    let k = deck.findIndex(c => c.r !== 8); g.pile = deck.splice(k, 1); g.deck = deck;
+    g.suit = g.pile[0].s; g.round++; g.turn = (g.round - 1) % n;
+    g.msg = `${g.rounds > 1 ? `Round ${g.round} of ${g.rounds}. ` : ''}${cWho(H.P, g, g.turn)} goes first.`;
+    this.turn(H);
+  },
+  fits(g, c) { const t = g.pile[g.pile.length - 1]; return c.r === 8 || c.s === g.suit || c.r === t.r; },
+  draw(g) { if (!g.deck.length && g.pile.length > 1) { const top = g.pile.pop(); g.deck = shuffle(g.pile); g.pile = [top]; } return g.deck.length ? g.deck.shift() : null; },
+  turn(H, again = false) {
+    const g = H.S.g, u = g.seats[g.turn];
+    const v = { cur: g.turn, msg: g.msg, again: again ? 1 : 0 };
+    if (cAway(H, u)) H.phase('turn', { auto: 1.6, view: { ...v, cpu: 1 } });
+    else H.phase('turn', { dur: 45, expect: [u], view: v });
+  },
+  bestSuit(hand) { const n = [0, 0, 0, 0]; hand.forEach(c => { if (c.r !== 8) n[c.s]++; }); return n.indexOf(Math.max(...n)); },
+  play(H, seat, h, suit) {
+    const g = H.S.g, hand = g.hands[seat], c = hand.splice(h, 1)[0]; g.pile.push(c); g.pile = g.pile.slice(-12);
+    g.suit = c.r === 8 ? (suit >= 0 && suit < 4 ? suit : this.bestSuit(hand)) : c.s;
+    g.msg = `${cWho(H.P, g, seat)} played the ${pLabel(c)}${c.r === 8 ? `. Crazy eight! The suit is now ${PSN[g.suit]} ${PSUIT[g.suit]}` : ''}.${hand.length === 1 ? ' One card left!' : ''}`;
+    if (!hand.length) return this.endRound(H, seat);
+    g.turn = (seat + 1) % g.seats.length; this.turn(H);
+  },
+  endRound(H, w) {
+    const g = H.S.g; let pot = 0;
+    g.seats.forEach((u, i) => { if (i === w) return; const p = g.hands[i].reduce((s, c) => s + E_PTS(c), 0); pot += p; if (u !== 'cpu') g.scores[u] = (g.scores[u] || 0) + Math.max(0, 300 - p * 5); });
+    const wu = g.seats[w]; if (wu !== 'cpu') { g.scores[wu] = (g.scores[wu] || 0) + 1000 + pot * 10; g.wins[wu] = (g.wins[wu] || 0) + 1; }
+    g.lastWin = `${cWho(H.P, g, w)} went out and wins round ${g.round}!`;
+    if (g.round < g.rounds) { H.phase('roundend', { auto: 6, view: { msg: g.lastWin, w } }); return; }
+    H.finish(); H.S.view.champ = g.rounds === 1 ? `${cWho(H.P, g, w)} went out first!` : '';
+  },
+  next(H) {
+    const S = H.S, g = S.g; this.fix(g);
+    if (S.phase === 'roundend') return this.deal(H);
+    if (S.phase !== 'turn') return;
+    const seat = S.view.cur, u = g.seats[seat], x = obj(H.inputs[u]), hand = g.hands[seat], who = cWho(H.P, g, seat);
+    if (u !== 'cpu' && Number.isInteger(x.h) && hand[x.h] && this.fits(g, hand[x.h])) return this.play(H, seat, x.h, x.suit);
+    if (u !== 'cpu' && x.draw) {
+      let n = 0, c; while ((c = this.draw(g))) { hand.push(c); n++; if (this.fits(g, c)) break; }
+      cSort(hand);
+      if (c) { g.msg = `${who} drew ${n} card${n === 1 ? '' : 's'} and can play now.`; return this.turn(H, true); }
+      g.msg = `${who} drew ${n} and still can’t play. Next!`; g.turn = (seat + 1) % g.seats.length; return this.turn(H);
+    }
+    // computer, away, or time ran out: play for them
+    const pre = u !== 'cpu' && !cAway(H, u) ? 'Time’s up! ' : '';
+    let i = hand.findIndex(c => c.r !== 8 && this.fits(g, c)); if (i < 0) i = hand.findIndex(c => this.fits(g, c));
+    if (i < 0) { let c; while ((c = this.draw(g))) { hand.push(c); if (this.fits(g, c)) { i = hand.length - 1; break; } } }
+    if (i >= 0) { this.play(H, seat, i, -1); if (pre) g.msg = pre + g.msg, H.S.view.msg = g.msg; return; }
+    g.msg = `${pre}${who} can’t play and the deck is empty. Next!`; g.turn = (seat + 1) % g.seats.length; this.turn(H);
+  },
+  table(g, P, cur) {
+    return `<ul class="ctable${g.seats.length > 6 ? ' many' : ''}">${g.seats.map((u, i) => `<li class="${i === cur ? 'on' : ''}">${cAv(P, u)}<span class="nm">${esc(cWho(P, g, i))}</span><span class="cn">${g.hands[i].length}<small> card${g.hands[i].length === 1 ? '' : 's'}</small></span></li>`).join('')}</ul>`;
+  },
+  tv(S, P) {
+    const g = S.g; this.fix(g); const v = S.view;
+    if (S.phase === 'roundend') return `<div class="center">${kicker(`Crazy Eights · round ${g.round} of ${g.rounds}`)}${big(v.msg || '', 'huge')}<p class="sub">Next round coming up…</p></div>`;
+    const top = g.pile[g.pile.length - 1], cur = v.cur;
+    return `<div class="ewrap"><aside class="eside">${kicker(g.rounds > 1 ? `Round ${g.round} of ${g.rounds}` : 'Crazy Eights')}${this.table(g, P, cur)}</aside>
+      <div class="emid"><div class="pturn">${cAv(P, g.seats[cur], 'lg')}<h2>${esc(cWho(P, g, cur))}’s turn</h2></div>
+      <div class="etable"><div class="edeck">${pCard(null)}<span>${g.deck.length} left</span></div>${pCard(top, 'big pop')}<div class="esuit${g.suit === 1 || g.suit === 2 ? ' r' : ''}"><span>${PSUIT[g.suit]}</span><small>Play ${PSN[g.suit]}, a ${PR[top.r]}, or an 8</small></div></div>
+      <p class="pmsg">${esc(v.msg || '')}</p></div></div>`;
+  },
+  phone(S, me, mine, P = {}) {
+    const g = S.g; this.fix(g); const v = S.view, seat = g.seats.indexOf(me);
+    if (seat < 0) return lookTV('Watching this one', 'This game started before you joined. Cheer from the couch!');
+    if (S.phase === 'roundend') return lookTV(v.msg || 'Round over!', 'Next round coming up.');
+    if (mine) return wait('Playing…', 'Watch the TV');
+    const hand = g.hands[seat], my = v.cur === seat && !v.cpu, top = g.pile[g.pile.length - 1], can = hand.map(c => my && this.fits(g, c));
+    return `<div class="pphone ephone" data-seat="${seat}">
+      <h2>${my ? 'Your turn!' : `${esc(cWho(P, g, v.cur))}’s turn`}</h2>
+      <div class="etop">${pCard(top)}<span class="esuit sm${g.suit === 1 || g.suit === 2 ? ' r' : ''}">${PSUIT[g.suit]}</span><p>${my ? (can.some(Boolean) ? 'Tap a green card to play it.' : 'Nothing matches. Draw!') : esc(v.msg || '')}</p></div>
+      <div class="phand">${hand.map((c, h) => `<button type="button" class="pcb${can[h] ? ' can' : ''}" data-ec="${h}"${can[h] ? '' : ' disabled'}>${pCard(c)}</button>`).join('')}</div>
+      <div class="esuits" hidden><p class="phint">Crazy eight! Pick the next suit:</p>${[0, 1, 2, 3].map(s => `<button type="button" class="esb${s === 1 || s === 2 ? ' r' : ''}" data-es="${s}">${PSUIT[s]}<small>${PSN[s]}</small></button>`).join('')}</div>
+      ${my ? `<button type="button" class="go big edraw${can.some(Boolean) ? ' ghost' : ''}" id="edraw">Draw${can.some(Boolean) ? ' instead' : ''}</button>` : ''}
+    </div>`;
+  },
+  bindPhone({ root, submit, S }) {
+    const box = root.querySelector('.ephone'); if (!box) return;
+    const g = S.g, hand = g.hands[+box.dataset.seat]; let sel = -1;
+    box.addEventListener('click', e => {
+      const c = e.target.closest('[data-ec]'), s = e.target.closest('[data-es]');
+      if (c && !c.disabled) { const h = +c.dataset.ec; if (hand[h].r === 8) { sel = h; box.querySelectorAll('.pcb').forEach(b => b.classList.toggle('sel', b === c)); box.querySelector('.esuits').hidden = false; return; } submit({ h, t: Date.now() }); return; }
+      if (s && sel >= 0) { submit({ h: sel, suit: +s.dataset.es, t: Date.now() }); return; }
+      if (e.target.closest('#edraw')) submit({ draw: 1, t: Date.now() });
+    });
+  }
+};
+
+// ---------- Go Fish ----------
+// Ask another player for a number you hold. They hand over every one they have, or say Go fish. Four of a kind makes a book.
+const RANKS = ['', 'Aces', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s', 'Jacks', 'Queens', 'Kings'];
+const fish = {
+  id: 'fish', name: 'Go Fish', color: '#1c6c95',
+  blurb: 'Ask someone for a number you hold. If they have it, they hand it over; if not, go fish! Four of a kind makes a book.',
+  settings: [],
+  check: () => '',
+  fix(g) { g.seats = arr(g.seats); const hs = obj(g.hands), bk = obj(g.books); g.hands = g.seats.map((_, i) => arr(hs[i])); g.books = g.seats.map((_, i) => arr(bk[i])); g.deck = arr(g.deck); g.scores = obj(g.scores); },
+  start(H) {
+    const seats = cSeats(H).slice(0, 8), n = seats.length, deck = cDeck(1), per = n <= 3 ? 7 : 5;
+    const hands = seats.map(() => deck.splice(0, per).sort((a, b) => a.r - b.r || a.s - b.s));
+    H.S.g = { seats, hands, books: seats.map(() => []), deck, turn: Math.floor(Math.random() * n), scores: {}, msg: '' };
+    this.fix(H.S.g); const g = H.S.g;
+    g.seats.forEach((_, i) => this.books(H, i, true));
+    g.msg = `${cWho(H.P, g, g.turn)} asks first.`;
+    this.turn(H);
+  },
+  books(H, i, quiet) {
+    const g = H.S.g, h = g.hands[i], made = [];
+    for (let r = 1; r <= 13; r++) if (h.filter(c => c.r === r).length === 4) { g.books[i].push(r); made.push(r); }
+    if (made.length) g.hands[i] = h.filter(c => !made.includes(c.r));
+    const u = g.seats[i]; if (u !== 'cpu') g.scores[u] = g.books[i].length * 500;
+    return made.length && !quiet ? ` ${cWho(H.P, g, i)} made a book of ${made.map(r => RANKS[r]).join(' and ')}!` : '';
+  },
+  done(g) { return g.books.reduce((s, b) => s + b.length, 0) >= 13; },
+  turn(H) {
+    const g = H.S.g, n = g.seats.length;
+    if (this.done(g)) return this.end(H);
+    for (let k = 0; k <= n; k++) {
+      const h = g.hands[g.turn];
+      if (!h.length && g.deck.length) { h.push(g.deck.shift()); g.msg += ` ${cWho(H.P, g, g.turn)} was out of cards and drew one.`; this.books(H, g.turn); }
+      if (g.hands[g.turn].length) break;
+      g.turn = (g.turn + 1) % n;
+    }
+    if (!g.hands[g.turn].length) return this.end(H);
+    const u = g.seats[g.turn], v = { cur: g.turn, msg: g.msg.trim() };
+    if (cAway(H, u)) H.phase('turn', { auto: 2.2, view: { ...v, cpu: 1 } });
+    else H.phase('turn', { dur: 45, expect: [u], view: v });
+  },
+  end(H) {
+    const g = H.S.g; H.finish();
+    const most = Math.max(...g.books.map(b => b.length)), w = g.seats.map((_, i) => i).filter(i => g.books[i].length === most);
+    H.S.view.champ = w.length > 1 ? `A tie at ${most} books!` : `${cWho(H.P, g, w[0])} wins with ${most} books!`;
+  },
+  next(H) {
+    const S = H.S, g = S.g; this.fix(g); if (S.phase !== 'turn') return;
+    const seat = S.view.cur, u = g.seats[seat], x = obj(H.inputs[u]), hand = g.hands[seat], n = g.seats.length;
+    let r = x.r, t = x.p;
+    const okR = Number.isInteger(r) && hand.some(c => c.r === r), okT = Number.isInteger(t) && t !== seat && t >= 0 && t < n && g.hands[t].length;
+    let pre = '';
+    if (u === 'cpu' || !okR || !okT) {
+      if (u !== 'cpu' && !cAway(H, u)) pre = 'Time’s up! ';
+      const cnt = {}; hand.forEach(c => cnt[c.r] = (cnt[c.r] || 0) + 1);
+      r = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || Math.random() - .5)[0];
+      const others = g.seats.map((_, i) => i).filter(i => i !== seat && g.hands[i].length);
+      if (!others.length) { g.msg = 'Nobody else has cards.'; g.turn = (seat + 1) % n; return this.turn(H); }
+      t = others[Math.floor(Math.random() * others.length)];
+    }
+    const who = cWho(H.P, g, seat), them = cWho(H.P, g, t), got = g.hands[t].filter(c => c.r === r);
+    let msg = `${pre}${who} asked ${them} for ${RANKS[r]}. `, again = false;
+    if (got.length) {
+      g.hands[t] = g.hands[t].filter(c => c.r !== r); hand.push(...got);
+      msg += `${them} handed over ${got.length}! ${who} goes again.`; again = true;
+    } else {
+      const c = g.deck.shift();
+      if (!c) msg += 'Go fish! The pond is empty.';
+      else { hand.push(c); if (c.r === r) { msg += `Go fish… and ${who} fished up a ${PR[c.r]}! Go again.`; again = true; } else msg += 'Go fish!'; }
+    }
+    hand.sort((a, b) => a.r - b.r || a.s - b.s);
+    msg += this.books(H, seat);
+    g.msg = msg; g.last = { a: seat, b: t, r, got: got.length };
+    if (!again) g.turn = (seat + 1) % n;
+    this.turn(H);
+  },
+  tv(S, P) {
+    const g = S.g; this.fix(g); const v = S.view, cur = v.cur;
+    const ppl = g.seats.map((u, i) => `<li class="${i === cur ? 'on' : ''}">${cAv(P, u)}<span class="nm">${esc(cWho(P, g, i))}</span><span class="fbk">${g.books[i].map(r => `<b>${PR[r]}</b>`).join('') || '<em>no books yet</em>'}</span><span class="cn">${g.hands[i].length}<small> cards</small></span></li>`).join('');
+    return `<div class="ewrap"><aside class="eside">${kicker('Go Fish · books')}<ul class="ctable fish${g.seats.length > 6 ? ' many' : ''}">${ppl}</ul></aside>
+      <div class="emid"><div class="pturn">${cAv(P, g.seats[cur], 'lg')}<h2>${esc(cWho(P, g, cur))}’s turn to ask</h2></div>
+      <div class="etable"><div class="edeck fpond">${pCard(null)}${pCard(null)}${pCard(null)}<span>${g.deck.length} in the pond</span></div></div>
+      <p class="pmsg big">${esc(v.msg || '')}</p></div></div>`;
+  },
+  phone(S, me, mine, P = {}) {
+    const g = S.g; this.fix(g); const v = S.view, seat = g.seats.indexOf(me);
+    if (seat < 0) return lookTV('Watching this one', 'This game started before you joined. Cheer from the couch!');
+    if (mine) return wait('Asking…', 'Watch the TV');
+    const hand = g.hands[seat], my = v.cur === seat && !v.cpu, ranks = [...new Set(hand.map(c => c.r))];
+    const others = g.seats.map((u, i) => [u, i]).filter(([, i]) => i !== seat && g.hands[i].length);
+    return `<div class="pphone fphone">
+      <h2>${my ? 'Your turn to ask!' : `${esc(cWho(P, g, v.cur))}’s turn`}</h2>
+      <p class="pline">${esc(v.msg || '')}</p>
+      ${my ? '<p class="phint" id="fhint">1. Tap a number you have.</p>' : ''}
+      <div class="phand">${ranks.map(r => `<button type="button" class="pcb fr" data-fr="${r}"${my ? '' : ' disabled'}>${hand.filter(c => c.r === r).map(c => pCard(c)).join('')}</button>`).join('') || '<p class="phint">No cards right now.</p>'}</div>
+      ${my ? `<div class="fwho" hidden><p class="phint">2. Who do you ask?</p>${others.map(([u, i]) => `<button type="button" class="fask" data-fp="${i}">${cAv(P, u)}<span>${esc(cWho(P, g, i))}</span><small>${g.hands[i].length} cards</small></button>`).join('')}</div>` : ''}
+      <p class="psmall">Your books: ${g.books[seat].map(r => RANKS[r]).join(', ') || 'none yet'}</p>
+    </div>`;
+  },
+  bindPhone({ root, submit }) {
+    const box = root.querySelector('.fphone'); if (!box) return; let r = 0;
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-fr]'), p = e.target.closest('[data-fp]');
+      if (b && !b.disabled) { r = +b.dataset.fr; box.querySelectorAll('[data-fr]').forEach(x => x.classList.toggle('sel', x === b)); const w = box.querySelector('.fwho'); if (w) w.hidden = false; const h = box.querySelector('#fhint'); if (h) h.textContent = `Asking for ${RANKS[r]}.`; return; }
+      if (p && r) submit({ r, p: +p.dataset.fp, t: Date.now() });
+    });
+  }
+};
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -646,5 +865,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps };
-export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps'];
+export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps, eights, fish };
+export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps', 'eights', 'fish'];

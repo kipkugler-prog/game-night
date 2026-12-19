@@ -439,3 +439,24 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .cards{flex:1 1 0;min-height:0;overflow-y:auto;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:auto;align-content:start;padding:.2em .3em 1em;margin:0 -.3em;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
 .tv .gcard{font-size:.92em}
 @media (max-width:1100px){.tv .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Crazy Eights + Go Fish on the TV */
+.ewrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(16em,24em) minmax(0,1fr);gap:2vw;align-items:center}
+.eside{display:flex;flex-direction:column;gap:1.2vh;padding:2.2vh 1.2vw;background:var(--glass);border:1px solid var(--glassEdge);border-radius:24px;box-shadow:var(--lift);max-height:100%;overflow:hidden}
+.eside .kick{margin:0;font-size:.82em}
+.ctable{list-style:none;margin:0;padding:0;display:grid;gap:.5vh}
+.ctable li{display:flex;align-items:center;gap:.55em;padding:.35em .6em;border-radius:14px;font-weight:800}
+.ctable li.on{background:rgba(255,210,63,.18);box-shadow:inset 0 0 0 2px var(--gold,#ffd23f)}
+.ctable .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctable .cn{font:600 1.2em var(--fd)}.ctable .cn small{font:700 .55em var(--fb);opacity:.75}
+.ctable.many li{padding:.2em .5em;font-size:.85em}
+.ctable .fbk{display:flex;gap:.2em;flex-wrap:wrap;justify-content:flex-end}.ctable .fbk b{background:#fffdf8;color:#1d2330;border-radius:.3em;padding:0 .3em;font:600 .8em var(--fd)}.ctable .fbk em{font-size:.7em;opacity:.6;font-style:normal}
+.emid{display:flex;flex-direction:column;align-items:center;gap:3vh}
+.etable{display:flex;align-items:center;gap:3vw}
+.etable .pcd.big{--w:min(11vw,22vh)}
+.edeck{display:flex;flex-direction:column;align-items:center;gap:.5em;font-weight:800;opacity:.9}
+.edeck .pcd{--w:min(7vw,14vh)}
+.fpond{flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:22em}.fpond .pcd{margin-left:-3vw}.fpond .pcd:first-child{margin-left:0}.fpond span{flex-basis:100%;text-align:center}
+.esuit{display:flex;flex-direction:column;align-items:center;gap:.3em;font-weight:800}
+.esuit span{display:grid;place-items:center;width:2.2em;height:2.2em;border-radius:50%;background:#fffdf8;color:#1d2330;font-size:2.4em;box-shadow:var(--lift)}
+.esuit.r span{color:#d23a2e}.esuit small{font-size:.9em;opacity:.85;max-width:12em;text-align:center}
+.pmsg.big{font-size:1.5em;max-width:30em}

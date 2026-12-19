@@ -18,6 +18,8 @@ const ICON = {
   doodle: '<path d="M4 20l1.2-4.6L16.4 4.2a2.2 2.2 0 0 1 3.1 0l.3.3a2.2 2.2 0 0 1 0 3.1L8.6 18.8z"/><path d="M14.5 6l3.5 3.5"/>',
   fibs: '<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M8.5 11h7M8.5 15.5h2.5M13.5 15.5h2"/>',
   quip: '<path d="M3.5 5h11v7.5h-6l-3.5 3v-3H3.5z"/><path d="M17 8.5h3.5v7.5H19v3l-3.5-3h-5v-1.5"/>',
+  eights: '<rect x="4" y="3" width="12" height="17" rx="2"/><path d="M8 20.5l9.5 1 1.5-15-3-.3"/><circle cx="10" cy="9" r="2"/><circle cx="10" cy="14" r="2.4"/>',
+  fish: '<path d="M3 12c3-5 9-6 13-2l4-3v10l-4-3c-4 4-10 3-13-2z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>',
   heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
 };
@@ -28,7 +30,9 @@ const CARD = {
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
   piles: { tag: 'Take over the castle', need: 'Take turns' },
-  heaps: { tag: 'A Christmas race, no turns', need: 'All at once' }
+  heaps: { tag: 'A Christmas race, no turns', need: 'All at once' },
+  eights: { tag: 'Match the suit or number. 8s are wild', need: 'Take turns' },
+  fish: { tag: 'Got any 7s? Collect books of four', need: 'Take turns' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
