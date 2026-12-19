@@ -482,3 +482,5 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .hword{display:flex;gap:.25em;font:600 min(7vw,9vh)/1 var(--fd)}.hword.long{font-size:min(5vw,7vh)}
 .hword span{min-width:.8em;text-align:center;border-bottom:.08em solid rgba(255,255,255,.7);padding-bottom:.05em}
 .hwrong{font-weight:800;opacity:.85;margin:1.2em 0 0}.hwrong b{color:#ff8a7a;letter-spacing:.15em}
+.hclue{margin:.2em auto .5em;max-width:46em;font-size:1.5rem;line-height:1.3;font-weight:700;text-align:center;background:rgba(255,255,255,.08);border-radius:14px;padding:.5em .9em}
+.cstatus .credit{display:block;font-size:.72em;opacity:.6;margin-top:.2em}

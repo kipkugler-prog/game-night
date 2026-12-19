@@ -1,6 +1,6 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar } from './common.js?v=20261219';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS } from './common.js?v=20261219b';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -111,15 +111,18 @@ function standingP(scores, me) {
 const trivia = {
   id: 'trivia', name: 'Trivia Showdown', color: '#e2465d',
   blurb: 'Everyone answers at once on their phone. Faster right answers score more.',
-  settings: [{ k: 'topic', label: 'Topic', opts: [['mix', 'Mix of everything'], ['joseph1', 'Stick of Joseph 1'], ['joseph2', 'Stick of Joseph 2'], ['money', 'Money Smarts'], ['world1', 'Big World: Animals & Earth'], ['world2', 'Big World: Space & Science']], def: 'mix' },
+  settings: [{ k: 'topic', label: 'Topic', opts: [['mix', 'Mix of everything'], ...DECKS.map(d => [d.id, d.name]), ['joseph1', 'Stick of Joseph 1'], ['joseph2', 'Stick of Joseph 2'], ['money', 'Money Smarts'], ['world1', 'Big World: Animals & Earth'], ['world2', 'Big World: Space & Science']], def: 'mix' },
     { k: 'n', label: 'Questions', opts: [[10, '10'], [15, '15'], [20, '20']], def: 10 }, { k: 'lvl', label: 'Difficulty', opts: [['M', 'Mixed'], ['B', 'Beginner'], ['I', 'Intermediate'], ['X', 'Expert']], def: 'M' }],
   check: C => C.trivia.length >= 4 ? '' : 'The questions are still loading.',
+  // big decks live in decks/*.json; the TV loads the one this game needs before start() runs
+  decks: o => o.topic === 'mix' || !o.topic ? ['mix'] : DECK_IDS.has(o.topic) ? [o.topic] : [],
   start(H, o) {
-    const topic = H.C.trivia.filter(t => !o.topic || o.topic === 'mix' || t.cat === o.topic);
+    const dk = obj(H.C.deck);
+    const topic = (!o.topic || o.topic === 'mix' ? H.C.trivia.concat(arr(dk.mix)) : dk[o.topic] ? dk[o.topic] : H.C.trivia.filter(t => t.cat === o.topic)).filter(t => arr(t.w).length);
     let pool = topic.filter(t => o.lvl === 'M' || t.level === o.lvl);
     if (pool.length < 4) pool = topic.length >= 4 ? topic : H.C.trivia;
     const qs = shuffle(pool).slice(0, +o.n).map(t => {
-      const opts = shuffle([t.a, ...t.w].slice(0, 4));
+      const opts = t.tf ? ['True', 'False'] : shuffle([t.a, ...t.w].slice(0, 4));
       const cat = H.C.categories.find(c => c.id === t.cat);
       return { q: t.q, opts, a: opts.indexOf(t.a), story: t.story, src: t.src, img: t.img, cal: t.cal, cat: cat ? cat.name : '', lvl: t.level };
     });
@@ -248,10 +251,14 @@ const doodle = {
 // ---------- Fake Out (write a fake answer, find the real one) ----------
 const fibs = {
   id: 'fibs', name: 'Fake Out', color: '#3a6fc4',
-  blurb: 'A real question from the study books or about money. Write a fake answer to fool everyone, then find the real one.',
-  settings: [{ k: 'pack', label: 'Topic', opts: [['mind', 'Mind & people'], ['money', 'Money facts']], def: 'mind' }, { k: 'n', label: 'Rounds', opts: [[4, '4'], [6, '6'], [8, '8']], def: 6 }],
+  blurb: 'A real trivia question. Write a fake answer to fool everyone, then find the real one.',
+  settings: [{ k: 'pack', label: 'Topic', opts: [['mind', 'Mind & people (study books)'], ['money', 'Money facts'], ...DECKS.map(d => [d.id, d.name])], def: 'mind' }, { k: 'n', label: 'Rounds', opts: [[4, '4'], [6, '6'], [8, '8']], def: 6 }],
   check: (C, ps) => ps.length < 2 ? 'Needs at least 2 players.' : '',
-  start(H, o) { const pool = obj(H.C.fibs)[o.pack] || obj(H.C.fibs).mind || []; H.S.g = { rounds: shuffle(pool).slice(0, +o.n).map(r => ({ prompt: r.prompt, a: r.a, story: r.s || '' })), i: 0, scores: {} }; this.write(H); },
+  decks: o => DECK_IDS.has(o.pack) ? [o.pack] : [],
+  start(H, o) {
+    const deck = obj(H.C.deck)[o.pack];
+    const pool = deck ? deck.filter(t => t.fo && !t.tf && String(t.a).length <= 28).map(t => ({ prompt: t.q, a: t.a })) : obj(H.C.fibs)[o.pack] || obj(H.C.fibs).mind || [];
+    H.S.g = { rounds: shuffle(pool).slice(0, +o.n).map(r => ({ prompt: r.prompt, a: r.a, story: r.s || '' })), i: 0, scores: {} }; this.write(H); },
   write(H) { const g = H.S.g, r = g.rounds[g.i]; H.phase('write', { dur: T.write, expect: others(H), view: { prompt: r.prompt, n: g.i + 1, of: g.rounds.length } }); },
   next(H) {
     const S = H.S, g = S.g, r = g.rounds[g.i];
@@ -1011,12 +1018,16 @@ const HW = {
 const hang = {
   id: 'hang', name: 'Hangman', color: '#6b7280',
   blurb: 'Everyone guesses at once. Pick a letter on your phone: the most-picked letter is tried. Know the word? Type it to solve for big points.',
-  settings: [{ k: 'cat', label: 'Words', opts: [['mix', 'Mix'], ...Object.entries(HW).map(([k, v]) => [k, v[0]])], def: 'mix' }, { k: 'n', label: 'How many', opts: [[3, '3'], [5, '5'], [8, '8']], def: 5 }],
+  settings: [{ k: 'cat', label: 'Words', opts: [['mix', 'Mix'], ...Object.entries(HW).map(([k, v]) => [k, v[0]]), ...DECKS.map(d => [d.id, d.name + ' (with a clue)'])], def: 'mix' }, { k: 'n', label: 'How many', opts: [[3, '3'], [5, '5'], [8, '8']], def: 5 }],
   check: () => '',
   fix(g) { g.words = arr(g.words); g.tried = arr(g.tried); g.scores = obj(g.scores); },
+  decks: o => DECK_IDS.has(o.cat) ? [o.cat] : [],
   start(H, o) {
-    const cats = o.cat && o.cat !== 'mix' ? [o.cat] : Object.keys(HW);
-    const pool = cats.flatMap(k => HW[k][1].split(' ').map(w => ({ w, c: HW[k][0] })));
+    const deck = obj(H.C.deck)[o.cat], dn = (DECKS.find(d => d.id === o.cat) || {}).name;
+    const cats = o.cat && o.cat !== 'mix' && HW[o.cat] ? [o.cat] : Object.keys(HW);
+    // a deck question becomes the clue; its one-word answer is the word
+    let pool = deck ? deck.filter(t => !t.tf && /^[A-Za-z]{4,12}$/.test(t.a) && !t.q.toLowerCase().includes(t.a.toLowerCase())).map(t => ({ w: t.a.toLowerCase(), c: dn, clue: t.q })) : [];
+    if (pool.length < 3) pool = cats.flatMap(k => HW[k][1].split(' ').map(w => ({ w, c: HW[k][0] })));
     H.S.g = { words: shuffle(pool).slice(0, +o.n || 5), i: 0, tried: [], miss: 0, scores: {} };
     this.ask(H);
   },
@@ -1053,14 +1064,14 @@ const hang = {
     const g = S.g; this.fix(g); const v = S.view, wd = this.word(g), rev = S.phase === 'reveal';
     const letters = (rev ? [...wd.w] : this.shown(g)).map(c => `<span class="${c === '_' ? 'e' : ''}">${c === '_' ? '' : c.toUpperCase()}</span>`).join('');
     const wrong = g.tried.filter(c => !wd.w.includes(c)).map(c => c.toUpperCase()).join(' ');
-    return `<div class="hwrap">${kicker(`Hangman · ${wd.c} · word ${v.n} of ${v.of}`)}<div class="hrow">${this.gallows(g.miss)}<div><div class="hword${wd.w.length > 9 ? ' long' : ''}">${letters}</div><p class="hwrong">${wrong ? `Not in it: <b>${wrong}</b>` : 'No misses yet'}</p></div></div><p class="pmsg big">${esc(rev ? `${v.msg} The word was ${wd.w.toUpperCase()}.` : v.msg || 'Everyone: pick a letter on your phone!')}</p></div>`;
+    return `<div class="hwrap">${kicker(`Hangman · ${wd.c} · word ${v.n} of ${v.of}`)}${wd.clue ? `<p class="hclue">${esc(wd.clue)}</p>` : ''}<div class="hrow">${this.gallows(g.miss)}<div><div class="hword${wd.w.length > 9 ? ' long' : ''}">${letters}</div><p class="hwrong">${wrong ? `Not in it: <b>${wrong}</b>` : 'No misses yet'}</p></div></div><p class="pmsg big">${esc(rev ? `${v.msg} The word was ${wd.w.toUpperCase()}.` : v.msg || 'Everyone: pick a letter on your phone!')}</p></div>`;
   },
   phone(S, me, mine) {
     const g = S.g; this.fix(g); const v = S.view;
     if (S.phase === 'reveal') return lookTV(v.msg, `The word was ${this.word(g).w.toUpperCase()}.`);
     if (mine) return wait(mine.solve ? `You guessed “${mine.solve}”` : `You picked ${String(mine.l || '').toUpperCase()}`, 'Waiting for everyone…', 'check');
     const kb = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map(r => `<div class="hkr">${[...r].map(c => `<button type="button" data-hl="${c}"${g.tried.includes(c) ? ' disabled' : ''}>${c.toUpperCase()}</button>`).join('')}</div>`).join('');
-    return `<div class="pphone hphone"><h2>Pick a letter</h2><p class="hmini">${this.shown(g).map(c => c === '_' ? '_' : c.toUpperCase()).join(' ')}</p><div class="hkb">${kb}</div><form class="hsolve" id="hsolve"><input id="hsv" maxlength="20" autocomplete="off" placeholder="Know it? Type the word"><button class="go" type="submit">Solve</button></form><p class="psmall">A right solve is +1000. A wrong one is −100.</p></div>`;
+    return `<div class="pphone hphone"><h2>Pick a letter</h2>${this.word(g).clue ? `<p class="hpclue">${esc(this.word(g).clue)}</p>` : ''}<p class="hmini">${this.shown(g).map(c => c === '_' ? '_' : c.toUpperCase()).join(' ')}</p><div class="hkb">${kb}</div><form class="hsolve" id="hsolve"><input id="hsv" maxlength="20" autocomplete="off" placeholder="Know it? Type the word"><button class="go" type="submit">Solve</button></form><p class="psmall">A right solve is +1000. A wrong one is −100.</p></div>`;
   },
   bindPhone({ root, submit }) {
     const box = root.querySelector('.hphone'); if (!box) return;

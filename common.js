@@ -1,5 +1,5 @@
 // Shared helpers for the TV and phone pages.
-import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261219';
+import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261219b';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -27,8 +27,37 @@ export function avatar(p, size = '') {
 }
 
 // ---------- content: built into content.js (no spreadsheet) ----------
+// ---------- big question decks (decks/*.json, loaded by the TV only when a game picks one) ----------
+// Open decks adapt questions from Open Trivia Database (opentdb.com) and OpenTriviaQA, both CC BY-SA 4.0; Marvel, Disney & Pixar, Star Wars and Kids Corner are our own.
+export const DECKS = [
+  { id: 'kids', name: 'Kids Corner', color: '#f28c28', n: 216 },
+  { id: 'disney', name: 'Disney & Pixar', color: '#3b6fd8', n: 106 },
+  { id: 'marvel', name: 'Marvel', color: '#d32f2f', n: 72 },
+  { id: 'starwars', name: 'Star Wars', color: '#222b45', n: 80 },
+  { id: 'movies', name: 'Movies & TV', color: '#c2185b', n: 2600 },
+  { id: 'science', name: 'Science & Nature', color: '#2e7d32', n: 2600 },
+  { id: 'geo', name: 'Geography & World', color: '#1565c0', n: 2600 },
+  { id: 'history', name: 'History', color: '#8d6e63', n: 1405 },
+  { id: 'music', name: 'Music', color: '#7b1fa2', n: 2600 },
+  { id: 'books', name: 'Books & Words', color: '#5d4037', n: 904 },
+  { id: 'sports', name: 'Sports & Cars', color: '#ef6c00', n: 1959 },
+  { id: 'games', name: 'Video & Board Games', color: '#00897b', n: 1114 },
+  { id: 'general', name: 'General Knowledge', color: '#546e7a', n: 2600 }
+];
+export const DECK_IDS = new Set(DECKS.map(d => d.id));
+export const DECK_TOTAL = DECKS.reduce((t, d) => t + d.n, 0);
+export const DECK_CREDIT = 'Deck questions adapted from Open Trivia Database and OpenTriviaQA (CC BY-SA 4.0).';
+const deckCache = {};
+export async function loadDeck(id) {
+  if (deckCache[id]) return deckCache[id];
+  const r = await fetch(`decks/${id}.json?v=20261219b`);
+  if (!r.ok) throw new Error('deck ' + id);
+  const a = await r.json();
+  return (deckCache[id] = a.map(t => ({ level: t.l || 'I', cat: t.d || id, q: t.q, a: t.a, w: t.w || [], fo: t.fo || 0, tf: t.tf || 0, story: '', src: '', img: '', cal: null })));
+}
+
 export async function loadContent() {
-  const cats = PACKS.filter(p => p.id !== 'mix').map(p => ({ id: p.id, name: p.name, short: p.short, color: p.color, t: '#fff' }));
+  const cats = PACKS.filter(p => p.id !== 'mix').map(p => ({ id: p.id, name: p.name, short: p.short, color: p.color, t: '#fff' })).concat(DECKS.map(d => ({ id: d.id, name: d.name, short: d.name, color: d.color, t: '#fff' })));
   return {
     note: 'Game Night', packs: PACKS, categories: cats, chapters: CHAPTERS,
     trivia: TRIVIA.map(t => ({ level: t.l, cat: t.p, q: t.q, a: t.a, w: t.w, story: t.s || '', src: t.src || '', img: '', cal: null })),

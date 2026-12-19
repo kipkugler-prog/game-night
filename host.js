@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219';
-import { $, $$, esc, clean, obj, arr, loadContent, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219';
+import { connect } from './net.js?v=20261219b';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219b';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219b';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -27,7 +27,7 @@ const ICON = {
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
 };
 const CARD = {
-  trivia: { tag: 'Stick of Joseph, money, big world and more', need: 'All play' },
+  trivia: { tag: 'Movies, Marvel, Star Wars, science, kids and more', need: 'All play' },
   idea: { tag: 'Ideas from the PsychToons books', need: 'All play' },
   fibs: { tag: 'Fool everyone with a fake answer', need: '2+ players' },
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
@@ -123,8 +123,18 @@ function watchInputs() {
   const dk = S.g && S.g.drawKey;
   if (dk && dk !== artKey) { if (artUnsub) artUnsub(); artKey = dk; artUnsub = net.on(room('inputs/' + dk), v => { ART = Object.fromEntries(Object.entries(obj(v)).map(([u, x]) => [u, obj(x).s])); drawArt(); }); }
 }
-function startGame(id, opts) {
-  const ps = online(); if (!ps.length || !C) return;
+let starting = false;
+async function startGame(id, opts) {
+  const ps = online(); if (!ps.length || !C || starting) return;
+  const need = GAMES[id].decks ? GAMES[id].decks(opts) : [];
+  if (need.length) {
+    const card = $(`.gcard[data-g="${id}"]`), btn = card && $('[data-play]', card), why = card && $('.why', card);
+    starting = true; if (btn) { btn.disabled = true; btn.textContent = 'Loading questions…'; }
+    try { C.deck = C.deck || {}; for (const d of need) if (!C.deck[d]) C.deck[d] = await loadDeck(d); }
+    catch (e) { starting = false; if (btn) { btn.disabled = false; btn.textContent = 'Play'; } if (why) why.textContent = 'Couldn’t load those questions. Tap Play to try again.'; return; }
+    starting = false; if (btn) { btn.disabled = false; btn.textContent = 'Play'; }
+    if (!online().length || S.game !== 'lobby') return;
+  }
   S.game = id; S.g = {}; S.view = {}; GAMES[id].start(H, opts); commit();
 }
 function toLobby() {
@@ -258,7 +268,7 @@ function renderLobbyParts() {
   cs.classList.toggle('err', !!(C && C.error));
   if (!C) cs.innerHTML = `<span class="dots"><i></i><i></i><i></i></span>Loading questions…`;
   else if (C.error) cs.innerHTML = `Couldn't load the questions. <button class="link" id="reload">Try again</button>`;
-  else cs.innerHTML = `<span class="src">Ready:</span> ${C.trivia.length} trivia questions · ${arr(C.ideas).length} study-book ideas · ${arr(obj(C.fibs).mind).length + arr(obj(C.fibs).money).length} fake-out rounds · ${C.quips.length} quips · ${C.doodles.length} doodles`;
+  else cs.innerHTML = `<span class="src">Ready:</span> ${(C.trivia.length + DECK_TOTAL).toLocaleString()} trivia questions in ${DECKS.length + 5} topics · ${arr(C.ideas).length} study-book ideas · ${arr(obj(C.fibs).mind).length + arr(obj(C.fibs).money).length} fake-out rounds · ${C.quips.length} quips · ${C.doodles.length} doodles<small class="credit">${esc(DECK_CREDIT)}</small>`;
   const rl = $('#reload'); if (rl) rl.onclick = loadQuestions;
   // one shared reason (loading / nobody here yet) is shown once by the join panel; the cards only show their own reasons
   $('#cards').dataset.state = !C ? 'loading' : !ps.length ? 'waiting' : 'ready';
