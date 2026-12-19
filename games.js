@@ -1,6 +1,6 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS } from './common.js?v=20261219b';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219c';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -251,13 +251,13 @@ const doodle = {
 // ---------- Fake Out (write a fake answer, find the real one) ----------
 const fibs = {
   id: 'fibs', name: 'Fake Out', color: '#3a6fc4',
-  blurb: 'A real trivia question. Write a fake answer to fool everyone, then find the real one.',
-  settings: [{ k: 'pack', label: 'Topic', opts: [['mind', 'Mind & people (study books)'], ['money', 'Money facts'], ...DECKS.map(d => [d.id, d.name])], def: 'mind' }, { k: 'n', label: 'Rounds', opts: [[4, '4'], [6, '6'], [8, '8']], def: 6 }],
+  blurb: 'A strange-but-true fact with a missing word. Type a fake word that could fit to fool everyone, then find the real one.',
+  settings: [{ k: 'pack', label: 'Topic', opts: [['weird', 'Weird but true'], ['animals', 'Animal facts'], ['food', 'Food facts'], ['history', 'History oddities'], ['money', 'Money facts']], def: 'weird' }, { k: 'n', label: 'Rounds', opts: [[4, '4'], [6, '6'], [8, '8']], def: 6 }],
   check: (C, ps) => ps.length < 2 ? 'Needs at least 2 players.' : '',
   decks: o => DECK_IDS.has(o.pack) ? [o.pack] : [],
   start(H, o) {
     const deck = obj(H.C.deck)[o.pack];
-    const pool = deck ? deck.filter(t => t.fo && !t.tf && String(t.a).length <= 28).map(t => ({ prompt: t.q, a: t.a })) : obj(H.C.fibs)[o.pack] || obj(H.C.fibs).mind || [];
+    const pool = deck ? deck.filter(t => t.fo && !t.tf && String(t.a).length <= 28).map(t => ({ prompt: t.q, a: t.a })) : obj(H.C.fibs)[o.pack] || obj(H.C.fibs).weird || [];
     H.S.g = { rounds: shuffle(pool).slice(0, +o.n).map(r => ({ prompt: r.prompt, a: r.a, story: r.s || '' })), i: 0, scores: {} }; this.write(H); },
   write(H) { const g = H.S.g, r = g.rounds[g.i]; H.phase('write', { dur: T.write, expect: others(H), view: { prompt: r.prompt, n: g.i + 1, of: g.rounds.length } }); },
   next(H) {
@@ -280,7 +280,7 @@ const fibs = {
   },
   tv(S, P) {
     const v = S.view, p = esc(v.prompt).replace(/_{2,}/g, '<span class="blank">______</span>');
-    if (S.phase === 'write') return `${kicker(`Fake Out · ${v.n} of ${v.of}`)}<h2 class="qbig">${p}</h2><p class="sub">Type a fake answer on your phone that sounds true.</p>`;
+    if (S.phase === 'write') return `${kicker(`Fake Out · ${v.n} of ${v.of}`)}<h2 class="qbig">${p}</h2><p class="sub">This is a true fact with a word missing. On your phone, type a <b>fake</b> word that could fit. Fool everyone, then find the real one!</p>`;
     if (S.phase === 'vote') return `${kicker('Find the truth!')}<h2 class="qbig small">${p}</h2><ol class="choices wide${v.choices.length > 6 ? ' many' : ''}">${v.choices.map((c, i) => `<li style="--ac:${ANS[i % 10].c}"><b>${ANS[i % 10].k}</b>${esc(c.t)}</li>`).join('')}</ol>`;
     if (S.phase === 'reveal') {
       const vc = i => Object.values(obj(v.votes)).filter(x => x === i).length;
@@ -289,7 +289,7 @@ const fibs = {
   },
   phone(S, me, mine) {
     const v = S.view;
-    if (S.phase === 'write') return mine ? wait('Fib locked in!', 'Waiting for everyone else…', 'check') : formPhone('fib', [{ id: 't', name: 't', max: 50, kick: 'Write a fake answer', label: blanksP(v.prompt), ph: 'Something believable' }], 'Send my fib');
+    if (S.phase === 'write') return mine ? wait('Fib locked in!', 'Waiting for everyone else…', 'check') : formPhone('fib', [{ id: 't', name: 't', max: 50, kick: 'Fill the blank with a FAKE answer', label: blanksP(v.prompt), ph: 'Make something up that sounds real' }], 'Send my fib');
     if (S.phase === 'vote') { const own = v.choices.map((c, i) => arr(c.by).includes(me) ? i : -1).filter(i => i >= 0); return choicesPhone(v.choices.map(c => c.t), { mine, own, q: v.prompt, qhtml: blanksP(v.prompt), kick: 'Which one is true?' }); }
     if (S.phase === 'reveal') {
       const p = obj(v.gains)[me], ch = arr(v.choices), real = ch.findIndex(c => c.real), my = obj(v.votes)[me];
@@ -1080,6 +1080,202 @@ const hang = {
   }
 };
 
+// ---------- Survey Trivia ("Riley's Trivia") ----------
+// Everyone fills out a quick survey on their phone. Then the TV builds trivia questions from the answers.
+// Answers are tidied (misspellings fixed, near-matches merged), and the finished survey is saved on this TV to replay later.
+const SURVEY = [
+  { id: 'food', ask: 'What’s your favorite food?', q: n => `What is ${n}’s favorite food?`, who: a => `Whose favorite food is ${a}?`, k: 'Pizza;Tacos;Spaghetti;Hamburger;Chicken nuggets;Mac and cheese;Sushi;Steak;Pancakes;Lasagna;Burritos;Hot dogs;Salad;Fried chicken' },
+  { id: 'dessert', ask: 'What’s your favorite dessert or treat?', q: n => `What is ${n}’s favorite treat?`, who: a => `Whose favorite treat is ${a}?`, k: 'Ice cream;Chocolate chip cookies;Brownies;Cheesecake;Cupcakes;Donuts;Apple pie;Chocolate cake;Popsicles;Candy;Milkshakes;Churros' },
+  { id: 'movie', ask: 'What’s your favorite movie?', q: n => `What is ${n}’s favorite movie?`, who: a => `Whose favorite movie is ${a}?`, k: 'Frozen;Toy Story;The Lion King;Star Wars;Moana;Encanto;Finding Nemo;The Incredibles;Avengers: Endgame;Spider-Man;Harry Potter;Cars;Up;Zootopia;The Princess Bride;Back to the Future' },
+  { id: 'animal', ask: 'What’s your favorite animal?', q: n => `What is ${n}’s favorite animal?`, who: a => `Whose favorite animal is ${a}?`, k: 'Dog;Cat;Horse;Dolphin;Elephant;Panda;Penguin;Tiger;Lion;Giraffe;Monkey;Bunny;Sloth;Owl;Koala;Shark' },
+  { id: 'color', ask: 'What’s your favorite color?', q: n => `What is ${n}’s favorite color?`, who: a => `Whose favorite color is ${a}?`, k: 'Blue;Red;Green;Purple;Pink;Yellow;Orange;Black;Teal;White;Gold' },
+  { id: 'trip', ask: 'Where would you love to go on a trip?', q: n => `Where would ${n} love to go on a trip?`, who: a => `Who would love a trip to ${a}?`, k: 'Hawaii;Disneyland;Disney World;Paris;Japan;Italy;New York City;Alaska;Australia;Mexico;London;Yellowstone;The beach;Iceland' },
+  { id: 'job', ask: 'What’s your dream job?', q: n => `What is ${n}’s dream job?`, who: a => `Whose dream job is ${a}?`, k: 'Teacher;Doctor;Astronaut;Veterinarian;Pilot;Chef;Artist;Engineer;YouTuber;Firefighter;Nurse;Scientist;Pro athlete;Singer;Video game designer' },
+  { id: 'power', ask: 'If you could have one superpower, what would it be?', q: n => `What superpower would ${n} pick?`, who: a => `Who would pick the superpower ${a}?`, k: 'Flying;Invisibility;Super speed;Super strength;Teleporting;Reading minds;Time travel;Breathing underwater;Talking to animals;Shape-shifting' },
+  { id: 'sport', ask: 'What’s your favorite sport or game to play?', q: n => `What does ${n} love to play?`, who: a => `Who loves to play ${a}?`, k: 'Soccer;Basketball;Baseball;Football;Volleyball;Tennis;Minecraft;Uno;Monopoly;Pickleball;Swimming;Chess;Tag;Hide and seek;Mario Kart' },
+  { id: 'holiday', ask: 'What’s your favorite holiday?', q: n => `What is ${n}’s favorite holiday?`, who: a => `Whose favorite holiday is ${a}?`, k: 'Christmas;Halloween;Thanksgiving;Easter;Fourth of July;My birthday;New Year’s Eve;Valentine’s Day' },
+  { id: 'breakfast', ask: 'What’s the best breakfast?', q: n => `What is ${n}’s favorite breakfast?`, who: a => `Who picks ${a} for breakfast?`, k: 'Pancakes;Waffles;Cereal;Eggs and bacon;French toast;Oatmeal;Cinnamon rolls;Breakfast burrito;Toast;Smoothie;Donuts' },
+  { id: 'icecream', ask: 'What’s your favorite ice cream flavor?', q: n => `What is ${n}’s favorite ice cream flavor?`, who: a => `Whose favorite ice cream is ${a}?`, k: 'Chocolate;Vanilla;Cookies and cream;Mint chocolate chip;Strawberry;Cookie dough;Rocky road;Birthday cake;Moose tracks;Butter pecan' },
+  { id: 'song', ask: 'What’s a song you love right now?', q: n => `Which song does ${n} love right now?`, who: a => `Who loves the song ${a}?`, k: 'Happy;Let It Go;Shake It Off;Don’t Stop Believin’;Uptown Funk;Bohemian Rhapsody;Firework;Count on Me;How Far I’ll Go;Can’t Stop the Feeling' },
+  { id: 'pet', ask: 'If you could have any pet, what would it be?', q: n => `What pet would ${n} want?`, who: a => `Who would want a pet ${a}?`, k: 'Puppy;Kitten;Horse;Bunny;Parrot;Hamster;Turtle;Lizard;Goldfish;Pig;Llama;Hedgehog' }
+].map(x => ({ ...x, known: x.k.split(';') }));
+const SV = id => SURVEY.find(x => x.id === id);
+const SURVEY_SAVE = 'gn-survey-last';
+const survey = {
+  id: 'survey', name: 'Survey Trivia', color: '#d9488b',
+  blurb: 'Everyone answers a quick survey on their phone. Then the TV quizzes you on each other: “What is Riley’s favorite food?”',
+  settings: [{ k: 'title', label: 'Name', text: 'Our Trivia', max: 32 }, { k: 'len', label: 'Survey', opts: [[5, 'Quick: 5 questions'], [8, 'Longer: 8 questions'], [0, 'Replay the last survey']], def: 5 }, { k: 'n', label: 'Questions', opts: [[10, '10'], [15, '15'], [20, '20']], def: 10 }],
+  check: (C, ps) => ps.length < 2 ? 'Needs at least 2 players.' : '',
+  start(H, o) {
+    const title = String(o.title || '').trim().slice(0, 32) || 'Our Trivia';
+    if (+o.len === 0) {
+      let last = null; try { last = JSON.parse(localStorage.getItem(SURVEY_SAVE) || 'null'); } catch (e) {}
+      if (last && arr(last.rows).length) { H.S.g = { title: last.title || title, qids: arr(last.qids), rows: arr(last.rows), scores: {}, i: 0, qs: [] }; return this.build(H, +o.n || 10); }
+    }
+    const qids = shuffle(SURVEY.map(x => x.id)).slice(0, +o.len || 5);
+    H.S.g = { title, qids, rows: [], scores: {}, i: 0, qs: [], n: +o.n || 10 };
+    H.phase('fill', { dur: 30 + 25 * qids.length, expect: H.online().map(p => p.uid), view: { title, qids } });
+  },
+  // turn the finished surveys into questions
+  build(H, n) {
+    const g = H.S.g, rows = arr(g.rows), here = Object.fromEntries(H.online().map(p => [String(p.name).toLowerCase(), p.uid]));
+    const cand = [];
+    for (const r of rows) for (const qid of arr(g.qids)) {
+      const sv = SV(qid), a = obj(r.a)[qid]; if (!sv || !a) continue;
+      const otherAns = rows.filter(x => x !== r).map(x => obj(x.a)[qid]).filter(Boolean);
+      const wrong = [];
+      for (const w of shuffle(otherAns).concat(shuffle(sv.known))) if (!near(w, a) && !wrong.some(x => near(x, w))) { wrong.push(w); if (wrong.length === 3) break; }
+      if (wrong.length < 3) continue;
+      // "who" questions: only when the answer is unique to this person and there are 3+ people
+      const same = rows.filter(x => near(obj(x.a)[qid], a));
+      const kind = rows.length >= 3 && same.length === 1 && Math.random() < .35 ? 'who' : 'what';
+      if (kind === 'who') {
+        const names = shuffle(rows.filter(x => x !== r).map(x => x.name)).slice(0, 3);
+        const opts = shuffle([r.name, ...names]);
+        cand.push({ q: sv.who(a), opts, a: opts.indexOf(r.name), about: r.name, subj: here[String(r.name).toLowerCase()] || '', kind, qid });
+      } else {
+        const opts = shuffle([a, ...wrong]);
+        cand.push({ q: sv.q(r.name), opts, a: opts.indexOf(a), about: r.name, subj: here[String(r.name).toLowerCase()] || '', kind, qid });
+      }
+    }
+    // spread the questions over people: take one per person in turns
+    const by = {}; for (const c of shuffle(cand)) (by[c.about] = by[c.about] || []).push(c);
+    const qs = []; let left = true;
+    while (qs.length < n && left) { left = false; for (const k of shuffle(Object.keys(by))) { const c = by[k].shift(); if (c) { qs.push(c); left = true; if (qs.length >= n) break; } } }
+    g.qs = qs; g.i = 0;
+    if (!qs.length) return H.phase('empty', { auto: 8, view: { title: g.title } });
+    try { localStorage.setItem(SURVEY_SAVE, JSON.stringify({ title: g.title, qids: g.qids, rows, at: Date.now() })); } catch (e) {}
+    H.phase('ready', { auto: 5, view: { title: g.title, n: qs.length, people: rows.length } });
+  },
+  ask(H) { const g = H.S.g, q = g.qs[g.i]; H.phase('ask', { dur: T.ask, expect: others(H, q.subj), view: { title: g.title, n: g.i + 1, of: g.qs.length, q: q.q, opts: q.opts, subj: q.subj, about: q.about, kind: q.kind, t0: H.now() } }); },
+  next(H) {
+    const S = H.S, g = S.g;
+    if (S.phase === 'fill') {
+      const known = {}; for (const qid of arr(g.qids)) known[qid] = [];
+      for (const [u, v0] of Object.entries(obj(H.inputs))) {
+        const v = obj(v0), name = nameOf(H.P, u), a = {};
+        for (const qid of arr(g.qids)) {
+          const sv = SV(qid); if (!sv) continue;
+          // merge with what others already typed, then with the common answers, so "piza" and "Pizza" become one
+          const t = tidy(v[qid], known[qid].concat(sv.known)); if (!t) continue;
+          a[qid] = t; if (!known[qid].some(x => x === t)) known[qid].push(t);
+        }
+        if (Object.keys(a).length) g.rows.push({ name, a });
+      }
+      return this.build(H, g.n || 10);
+    }
+    if (S.phase === 'empty') return H.finish();
+    if (S.phase === 'ready') return this.ask(H);
+    if (S.phase === 'ask') {
+      const q = g.qs[g.i], t0 = S.view.t0, pickers = q.opts.map(() => []), gains = {};
+      for (const [u, v] of Object.entries(H.inputs)) {
+        if (!v || v.a == null || !pickers[v.a] || u === q.subj) continue; pickers[v.a].push(u);
+        if (v.a === q.a) { const p = speedPts(v.t, t0, T.ask); gains[u] = p; add(g, u, p); }
+      }
+      // the person it's about gets a bonus for each friend who knew
+      const knew = Object.keys(gains).length; if (q.subj && knew) { add(g, q.subj, 100 * knew); gains[q.subj] = (gains[q.subj] || 0) + 100 * knew; }
+      return H.phase('reveal', { auto: 7, view: { ...S.view, right: q.a, pickers, gains } });
+    }
+    if (S.phase === 'reveal') {
+      if (g.i + 1 >= g.qs.length) return H.finish();
+      if ((g.i + 1) % 5 === 0) return H.phase('scores', { auto: 6, view: { title: g.title } });
+      g.i++; return this.ask(H);
+    }
+    if (S.phase === 'scores') { g.i++; return this.ask(H); }
+  },
+  tv(S, P) {
+    const v = S.view, g = S.g || {};
+    if (S.phase === 'fill') return `<div class="center">${kicker(v.title)}${big('Survey time!', 'huge')}<p class="sub">Answer the ${arr(v.qids).length} questions on your phone. Then we find out who knows who best.</p><ul class="svlist">${arr(v.qids).map(id => `<li>${esc((SV(id) || {}).ask || '')}</li>`).join('')}</ul></div>`;
+    if (S.phase === 'empty') return `<div class="center">${kicker(v.title)}${big('Not enough answers yet', 'huge')}<p class="sub">Every question needs answers from at least one person. Try again with everyone answering.</p></div>`;
+    if (S.phase === 'ready') return `<div class="center">${kicker(v.title)}${big(`${v.n} questions about ${v.people} of you!`, 'huge')}<p class="sub">Spelling is fixed for you. Answer fast for more points.</p></div>`;
+    if (S.phase === 'ask') return `<div class="askwrap"><div class="asktop">${kicker(`${v.title} · ${v.n} of ${v.of}`)}${sayBtn()}</div>${big(v.q)}${optsTV(v.opts)}${v.subj && v.kind !== 'who' ? `<p class="sub">${esc(v.about)}, this one is about you!</p>` : ''}</div>`;
+    if (S.phase === 'reveal') return `${kicker(`${v.title} · ${v.n} of ${v.of} · the answer`)}${big(v.q, 'small')}${optsTV(v.opts, { right: v.right, pickers: v.pickers, P })}${gainsList(v.gains, P, 18)}`;
+    if (S.phase === 'scores') return rankTV(g.scores, P, v.title || 'Leaderboard');
+  },
+  phone(S, me, mine) {
+    const v = S.view;
+    if (S.phase === 'fill') {
+      if (mine) return wait('Survey sent!', 'Waiting for everyone else…', 'check');
+      const fields = arr(v.qids).map((id, k) => { const sv = SV(id); if (!sv) return ''; return `<div class="fcard"><label for="sv${k}">${esc(sv.ask)}</label><input id="sv${k}" name="${id}" maxlength="40" list="svl${k}" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="${k < v.qids.length - 1 ? 'next' : 'send'}" placeholder="Type or pick an answer"><datalist id="svl${k}">${sv.known.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`; }).join('');
+      return `<form class="pform survey" data-form="survey"><p class="qk svt">${esc(v.title)}</p>${fields}<p class="err" role="alert"></p><button class="go big">Send my answers</button></form>`;
+    }
+    if (S.phase === 'ask') { if (v.subj === me) return lookTV('This one is about you!', 'Watch the TV. You get points for each friend who knows.'); return choicesPhone(v.opts, { mine, q: v.q }); }
+    if (S.phase === 'reveal') {
+      if (v.subj === me) { const p = obj(v.gains)[me]; return resultPhone(!!p, p, p ? 'Your friends know you!' : 'Nobody knew that one!', p ? 'They know you!' : 'A mystery!'); }
+      const pts = obj(v.gains)[me]; const picked = arr(v.pickers).findIndex(a => arr(a).includes(me));
+      return resultPhone(!!pts, pts, picked < 0 ? `No answer. It was ${v.opts[v.right]}.` : pts ? 'Faster right answers score more.' : `It was ${v.opts[v.right]}.`, picked < 0 ? 'Time’s up!' : '');
+    }
+    if (S.phase === 'ready') return lookTV(v.title, 'The questions are ready. Eyes on the TV!');
+    if (S.phase === 'scores') return lookTV('Leaderboard!', standingP(S.g && S.g.scores, me));
+    return lookTV();
+  },
+  validate(S, me, f) { if (S.phase === 'fill' && Object.values(f).filter(x => String(x).trim()).length < Math.min(3, arr(S.view.qids).length)) return 'Answer at least 3 questions, please.'; return ''; }
+};
+
+// ---------- Two Truths and a Lie ----------
+// Everyone types two true things and one lie about themselves. Then the room votes on each person's lie.
+const truths = {
+  id: 'truths', name: 'Two Truths and a Lie', color: '#0f9d8a',
+  blurb: 'Type two true things and one lie about yourself. Then everyone tries to spot each person’s lie.',
+  settings: [{ k: 'n', label: 'People to guess', opts: [[99, 'Everyone'], [6, '6'], [10, '10']], def: 99 }],
+  check: (C, ps) => ps.length < 3 ? 'Needs at least 3 players.' : '',
+  start(H, o) { H.S.g = { order: [], sets: {}, i: 0, scores: {}, max: +o.n || 99 }; H.phase('write', { dur: 150, expect: H.online().map(p => p.uid), view: {} }); },
+  ask(H) {
+    const g = H.S.g, u = g.order[g.i], set = g.sets[u];
+    H.phase('vote', { dur: 25, expect: others(H, u), view: { who: u, name: nameOf(H.P, u), opts: set.opts, n: g.i + 1, of: g.order.length, t0: H.now() } });
+  },
+  next(H) {
+    const S = H.S, g = S.g;
+    if (S.phase === 'write') {
+      for (const [u, v0] of Object.entries(obj(H.inputs))) {
+        const v = obj(v0), t1 = tidy(v.t1), t2 = tidy(v.t2), l = tidy(v.l);
+        if (!t1 || !t2 || !l) continue;
+        const opts = shuffle([t1, t2, l]); g.sets[u] = { opts, lie: opts.indexOf(l) };
+      }
+      g.order = shuffle(Object.keys(g.sets)).slice(0, g.max); g.i = 0;
+      if (!g.order.length) return H.finish();
+      return this.ask(H);
+    }
+    if (S.phase === 'vote') {
+      const u = S.view.who, set = g.sets[u], pickers = set.opts.map(() => []), gains = {}; let fooled = 0;
+      for (const [p, v] of Object.entries(H.inputs)) {
+        if (!v || v.a == null || !pickers[v.a] || p === u) continue; pickers[v.a].push(p);
+        if (v.a === set.lie) { const pts = speedPts(v.t, S.view.t0, 25); gains[p] = pts; add(g, p, pts); } else fooled++;
+      }
+      if (fooled) { add(g, u, 300 * fooled); gains[u] = 300 * fooled; }
+      return H.phase('reveal', { auto: 8, view: { ...S.view, right: set.lie, pickers, gains, fooled } });
+    }
+    if (S.phase === 'reveal') {
+      if (g.i + 1 >= g.order.length) return H.finish();
+      if ((g.i + 1) % 5 === 0) return H.phase('scores', { auto: 6, view: {} });
+      g.i++; return this.ask(H);
+    }
+    if (S.phase === 'scores') { g.i++; return this.ask(H); }
+  },
+  tv(S, P) {
+    const v = S.view;
+    if (S.phase === 'write') return `<div class="center">${kicker('Two Truths and a Lie')}${big('Write two true things and one lie about yourself', 'huge')}<p class="sub">Make the lie believable! You score 300 for everyone you fool.</p></div>`;
+    if (S.phase === 'vote') return `<div class="askwrap"><div class="asktop">${kicker(`${v.n} of ${v.of}`)}${sayBtn()}</div><div class="ttwho">${avatar(P[v.who], 'lg')}${big(`Which one is ${v.name}’s lie?`)}</div>${optsTV(v.opts)}</div>`;
+    if (S.phase === 'reveal') return `${kicker(`${v.name}’s lie`)}${optsTV(v.opts, { right: v.right, pickers: v.pickers, P })}<p class="sub">${v.fooled ? `${esc(v.name)} fooled ${v.fooled} ${v.fooled === 1 ? 'person' : 'people'}!` : `Nobody was fooled by ${esc(v.name)}!`}</p>${gainsList(v.gains, P, 18)}`;
+    if (S.phase === 'scores') return rankTV(S.g.scores, P, 'Leaderboard');
+  },
+  phone(S, me, mine) {
+    const v = S.view;
+    if (S.phase === 'write') return mine ? wait('Locked in!', 'Waiting for everyone else…', 'check') : formPhone('truths', [
+      { id: 't1', name: 't1', max: 80, kick: 'True thing #1', label: 'Something true about you', ph: 'I have been to Hawaii' },
+      { id: 't2', name: 't2', max: 80, kick: 'True thing #2', label: 'Another true thing', ph: 'I can play the piano' },
+      { id: 'l', name: 'l', max: 80, kick: 'The lie', label: 'Something that is NOT true', ph: 'I once met a real astronaut' }], 'Send');
+    if (S.phase === 'vote') { if (v.who === me) return lookTV('This one is yours!', 'Watch everyone guess. Keep a straight face!'); return choicesPhone(v.opts, { mine, q: `Which one is ${v.name}’s lie?` }); }
+    if (S.phase === 'reveal') {
+      if (v.who === me) { const p = obj(v.gains)[me]; return resultPhone(!!p, p, p ? `You fooled ${v.fooled}!` : 'Everyone saw through it!', p ? 'Sneaky!' : 'Busted!'); }
+      const pts = obj(v.gains)[me]; return resultPhone(!!pts, pts, pts ? 'You spotted the lie!' : `The lie was “${v.opts[v.right]}”.`, pts ? 'Got it!' : 'Fooled you!');
+    }
+    if (S.phase === 'scores') return lookTV('Leaderboard!', standingP(S.g && S.g.scores, me));
+    return lookTV();
+  },
+  validate(S, me, f) { if (S.phase === 'write' && (!f.t1 || !f.t2 || !f.l)) return 'Fill in all three, please.'; return ''; }
+};
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -1100,5 +1296,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
-export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];
+export const GAMES = { trivia, survey, truths, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
+export const ORDER = ['trivia', 'survey', 'truths', 'fibs', 'quip', 'doodle', 'idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];

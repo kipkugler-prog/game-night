@@ -1,5 +1,5 @@
 // Shared helpers for the TV and phone pages.
-import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261219b';
+import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261219c';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -27,6 +27,30 @@ export function avatar(p, size = '') {
 }
 
 // ---------- content: built into content.js (no spreadsheet) ----------
+// ---------- answer tidying for typed answers (kids type fast) ----------
+export function lev(a, b) {
+  a = String(a); b = String(b); if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// close enough to be the same answer: one slip for short words, two for longer ones
+export const near = (a, b) => { a = norm(a); b = norm(b); if (!a || !b) return false; if (a === b) return true; const n = Math.min(a.length, b.length); return n >= 4 && lev(a, b) <= (n >= 8 ? 2 : 1); };
+const MISSPELL = { piza: 'pizza', pizzza: 'pizza', spagetti: 'spaghetti', spagehtti: 'spaghetti', spahgetti: 'spaghetti', chiken: 'chicken', chickin: 'chicken', choclate: 'chocolate', chocolat: 'chocolate', chocolete: 'chocolate', iscream: 'ice cream', icecream: 'ice cream', hambuger: 'hamburger', hamberger: 'hamburger', hamburgur: 'hamburger', tacoes: 'tacos', samwich: 'sandwich', sandwhich: 'sandwich', brocoli: 'broccoli', strawbery: 'strawberry', strawbarry: 'strawberry', bananna: 'banana', banan: 'banana', cupcak: 'cupcake', cooky: 'cookie', cookys: 'cookies', donut: 'donut', doughnut: 'donut', purpel: 'purple', purpul: 'purple', yelow: 'yellow', yello: 'yellow', oragne: 'orange', blu: 'blue', grean: 'green', gren: 'green', pinck: 'pink', elefant: 'elephant', elephent: 'elephant', girafe: 'giraffe', giraf: 'giraffe', dolfin: 'dolphin', dolphen: 'dolphin', penguine: 'penguin', pengiun: 'penguin', monky: 'monkey', tigar: 'tiger', unicorne: 'unicorn', puppie: 'puppy', kitty: 'kitty', bunnie: 'bunny', soccor: 'soccer', socer: 'soccer', basketbal: 'basketball', baseabll: 'baseball', footbal: 'football', vollyball: 'volleyball', volleybal: 'volleyball', minecarft: 'minecraft', mincraft: 'minecraft', robox: 'roblox', fortnight: 'fortnite', christmass: 'christmas', chrismas: 'christmas', cristmas: 'christmas', halloweeen: 'halloween', haloween: 'halloween', thanksgiveing: 'thanksgiving', birthday: 'birthday', bithday: 'birthday', disneyland: 'disneyland', disnyland: 'disneyland', hawai: 'hawaii', hawii: 'hawaii', flordia: 'florida', paris: 'paris', japn: 'japan', invisable: 'invisible', invisibilty: 'invisibility', flyng: 'flying', teleport: 'teleport', becuase: 'because', becasue: 'because', realy: 'really', beutiful: 'beautiful', favrite: 'favorite', favorit: 'favorite', freind: 'friend', frend: 'friend', alot: 'a lot', definately: 'definitely', ive: "I've", im: "I'm", dont: "don't", cant: "can't", didnt: "didn't", wont: "won't", isnt: "isn't", doesnt: "doesn't", wasnt: "wasn't", thats: "that's", i: 'I', u: 'you', ur: 'your', becuz: 'because', cuz: 'because', wierd: 'weird', tommorow: 'tomorrow', tomorow: 'tomorrow', libary: 'library', scince: 'science', sience: 'science', mathmatics: 'mathematics', histroy: 'history', reding: 'reading', writeing: 'writing', swiming: 'swimming', danceing: 'dancing', drawling: 'drawing', ridding: 'riding', bike: 'bike', skiing: 'skiing', skating: 'skating', camping: 'camping', vacasion: 'vacation', vaccation: 'vacation', teecher: 'teacher', techer: 'teacher', docter: 'doctor', doctur: 'doctor', vetrinarian: 'veterinarian', veternarian: 'veterinarian', engeneer: 'engineer', enginer: 'engineer', astronot: 'astronaut', astronaught: 'astronaut', youtuber: 'YouTuber', pilet: 'pilot', ballarina: 'ballerina', balerina: 'ballerina' };
+// clean one typed answer: fix spacing and common misspellings, snap to a known answer when it is clearly that answer, capitalize
+export function tidy(s, known = []) {
+  let t = String(s || '').replace(/\s+/g, ' ').trim().replace(/[\s.!,;:]+$/, '');
+  if (!t) return '';
+  t = t.replace(/[A-Za-z']+/g, w => { const f = MISSPELL[w.toLowerCase()]; if (!f) return w; return w[0] === w[0].toUpperCase() && f[0] !== 'I' ? f[0].toUpperCase() + f.slice(1) : f; });
+  const hit = known.find(k => near(k, t));
+  if (hit) return hit;
+  return t[0].toUpperCase() + t.slice(1);
+}
+
 // ---------- big question decks (decks/*.json, loaded by the TV only when a game picks one) ----------
 // Open decks adapt questions from Open Trivia Database (opentdb.com) and OpenTriviaQA, both CC BY-SA 4.0; Marvel, Disney & Pixar, Star Wars and Kids Corner are our own.
 export const DECKS = [
@@ -50,7 +74,7 @@ export const DECK_CREDIT = 'Deck questions adapted from Open Trivia Database and
 const deckCache = {};
 export async function loadDeck(id) {
   if (deckCache[id]) return deckCache[id];
-  const r = await fetch(`decks/${id}.json?v=20261219b`);
+  const r = await fetch(`decks/${id}.json?v=20261219c`);
   if (!r.ok) throw new Error('deck ' + id);
   const a = await r.json();
   return (deckCache[id] = a.map(t => ({ level: t.l || 'I', cat: t.d || id, q: t.q, a: t.a, w: t.w || [], fo: t.fo || 0, tf: t.tf || 0, story: '', src: '', img: '', cal: null })));

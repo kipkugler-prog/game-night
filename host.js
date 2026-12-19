@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219b';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219b';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219b';
+import { connect } from './net.js?v=20261219c';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219c';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219c';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -22,6 +22,8 @@ const ICON = {
   fish: '<path d="M3 12c3-5 9-6 13-2l4-3v10l-4-3c-4 4-10 3-13-2z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>',
   dots: '<circle cx="5" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="19" cy="5" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/><circle cx="19" cy="19" r="1.4" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
   four: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.8"/><circle cx="16" cy="9" r="1.8"/><circle cx="8" cy="15" r="1.8"/><circle cx="12" cy="15" r="1.8"/><circle cx="16" cy="15" r="1.8"/>',
+  survey: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5h6v2.5H9zM8.5 10.5l1.5 1.5 3-3M8.5 16l1.5 1.5 3-3M15 11h.1M15 16.5h.1"/>',
+  truths: '<path d="M4 6.5l2 2 3.5-3.5M4 13.5l2 2 3.5-3.5M4.5 18.5l4 4M8.5 18.5l-4 4M12.5 7h8M12.5 14h8M12.5 20.5h8"/>',
   hang: '<path d="M4 21h9M7 21V3h8v3"/><circle cx="15" cy="8.5" r="2.5"/><path d="M15 11v5M15 13l-2.5 2M15 13l2.5 2"/>',
   heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
@@ -29,7 +31,7 @@ const ICON = {
 const CARD = {
   trivia: { tag: 'Movies, Marvel, Star Wars, science, kids and more', need: 'All play' },
   idea: { tag: 'Ideas from the PsychToons books', need: 'All play' },
-  fibs: { tag: 'Fool everyone with a fake answer', need: '2+ players' },
+  fibs: { tag: 'Fill the blank with a fake word, then find the real one', need: '2+ players' },
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
   piles: { tag: 'Take over the castle', need: 'Take turns' },
@@ -38,7 +40,9 @@ const CARD = {
   fish: { tag: 'Got any 7s? Collect books of four', need: 'Take turns' },
   dots: { tag: 'Red team vs Blue team. Close the boxes', need: '2 teams' },
   four: { tag: 'Red team vs Blue team. Four in a row', need: '2 teams' },
-  hang: { tag: 'Everyone guesses letters at once', need: 'All play' }
+  hang: { tag: 'Everyone guesses letters at once', need: 'All play' },
+  survey: { tag: 'Quiz each other on a quick survey', need: '2+ players' },
+  truths: { tag: 'Spot everyone’s lie', need: '3+ players' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
@@ -240,12 +244,13 @@ function renderLobby() {
   try { if (window.QRCode) new QRCode($('#qr'), { text: joinURL() + '?c=' + code, width: 220, height: 220, colorDark: '#1d2a24', colorLight: '#ffffff' }); else $('#qr').hidden = true; } catch (e) { $('#qr').hidden = true; }
   $('#cards').innerHTML = ORDER.map(id => {
     const g = GAMES[id], c = CARD[id] || { tag: '', need: '' };
-    return `<article class="gcard" data-g="${id}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label><span>${esc(SHORTLABEL[s.label] || s.label)}</span><select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
+    return `<article class="gcard" data-g="${id}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
   }).join('');
   $('#cards').onclick = e => {
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
     const id = b.dataset.play, card = b.closest('.gcard'), opts = {};
     $$('select', card).forEach(s => { opts[s.dataset.k] = isNaN(+s.value) ? s.value : +s.value; });
+    $$('input[data-k]', card).forEach(s => { opts[s.dataset.k] = s.value.trim(); });
     startGame(id, opts);
   };
   // a link like tv.html?game=memory (from the Game Closet) points at one game
@@ -268,7 +273,7 @@ function renderLobbyParts() {
   cs.classList.toggle('err', !!(C && C.error));
   if (!C) cs.innerHTML = `<span class="dots"><i></i><i></i><i></i></span>Loading questions…`;
   else if (C.error) cs.innerHTML = `Couldn't load the questions. <button class="link" id="reload">Try again</button>`;
-  else cs.innerHTML = `<span class="src">Ready:</span> ${(C.trivia.length + DECK_TOTAL).toLocaleString()} trivia questions in ${DECKS.length + 5} topics · ${arr(C.ideas).length} study-book ideas · ${arr(obj(C.fibs).mind).length + arr(obj(C.fibs).money).length} fake-out rounds · ${C.quips.length} quips · ${C.doodles.length} doodles<small class="credit">${esc(DECK_CREDIT)}</small>`;
+  else cs.innerHTML = `<span class="src">Ready:</span> ${(C.trivia.length + DECK_TOTAL).toLocaleString()} trivia questions in ${DECKS.length + 5} topics · ${arr(C.ideas).length} study-book ideas · ${["weird", "animals", "food", "history", "money"].reduce((t, k) => t + arr(obj(C.fibs)[k]).length, 0)} fake-out rounds · ${C.quips.length} quips · ${C.doodles.length} doodles<small class="credit">${esc(DECK_CREDIT)}</small>`;
   const rl = $('#reload'); if (rl) rl.onclick = loadQuestions;
   // one shared reason (loading / nobody here yet) is shown once by the join panel; the cards only show their own reasons
   $('#cards').dataset.state = !C ? 'loading' : !ps.length ? 'waiting' : 'ready';
