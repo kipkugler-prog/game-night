@@ -570,3 +570,12 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv #cupbox .rank ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tv .lplayers{flex:0 0 auto;min-height:auto}.tv .joinpanel #cupbox{flex:0 1 auto;min-height:0;overflow:hidden}
 .lobby.hascup .tonight{display:none}
+/* bigger question text for the room */
+.tv .qbig{font-size:clamp(32px,min(3.9vw,6.6vh),96px)}
+.tv .qbig.huge{font-size:clamp(44px,min(6vw,10vh),140px)}
+.tv .qbig.small{font-size:clamp(26px,min(2.8vw,4.8vh),66px)}
+.tv .sub{font-size:clamp(20px,min(1.75vw,3vh),46px)}
+.tv .kick{font-size:clamp(15px,min(1.2vw,2.1vh),32px)}
+.tv .choices li{font-size:clamp(20px,min(1.9vw,3.3vh),48px)}
+.tv .hclue{font-size:clamp(22px,min(2vw,3.5vh),52px)}
+.tv .qbig.long{font-size:clamp(26px,min(3vw,5.2vh),74px)}

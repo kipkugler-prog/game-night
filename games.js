@@ -1,6 +1,6 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219k';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219m';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -15,7 +15,7 @@ function matchPlayer(H, person) {
 }
 
 // ---------- shared view pieces ----------
-const big = (t, cls = '') => `<h2 class="qbig ${cls}">${esc(t)}</h2>`;
+const big = (t, cls = '') => `<h2 class="qbig ${cls}${!cls && String(t).length > 140 ? ' long' : ''}">${esc(t)}</h2>`;
 const kicker = t => `<p class="kick">${esc(t)}</p>`;
 const SAY = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/></svg>';
 const sayBtn = () => `<button class="ghost say" data-say>${SAY}Read it out loud</button>`;
