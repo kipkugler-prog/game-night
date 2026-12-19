@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219m';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219m';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219m';
+import { connect } from './net.js?v=20261219n';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219n';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219n';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -23,6 +23,7 @@ const ICON = {
   dots: '<circle cx="5" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="19" cy="5" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/><circle cx="19" cy="19" r="1.4" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
   four: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.8"/><circle cx="16" cy="9" r="1.8"/><circle cx="8" cy="15" r="1.8"/><circle cx="12" cy="15" r="1.8"/><circle cx="16" cy="15" r="1.8"/>',
   survey: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5h6v2.5H9zM8.5 10.5l1.5 1.5 3-3M8.5 16l1.5 1.5 3-3M15 11h.1M15 16.5h.1"/>',
+  mash: '<path d="M4 9v6h3l4 4V5L7 9H4z"/><path d="M15 9.5a3.5 3.5 0 010 5M17.5 7a7 7 0 010 10"/>',
   truths: '<path d="M4 6.5l2 2 3.5-3.5M4 13.5l2 2 3.5-3.5M4.5 18.5l4 4M8.5 18.5l-4 4M12.5 7h8M12.5 14h8M12.5 20.5h8"/>',
   hang: '<path d="M4 21h9M7 21V3h8v3"/><circle cx="15" cy="8.5" r="2.5"/><path d="M15 11v5M15 13l-2.5 2M15 13l2.5 2"/>',
   heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
@@ -42,7 +43,8 @@ const CARD = {
   four: { tag: 'Red team vs Blue team. Four in a row', need: '2 teams' },
   hang: { tag: 'Everyone guesses letters at once', need: 'All play' },
   survey: { tag: 'Quiz each other on a quick survey', need: '2+ players' },
-  truths: { tag: 'Spot everyone’s lie', need: '3+ players' }
+  truths: { tag: 'Spot everyone’s lie', need: '3+ players' },
+  mash: { tag: 'Pick two silly sounds that fit', need: '3+ players' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
@@ -264,8 +266,8 @@ function renderLobby() {
 }
 // the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
 const MENU = [
-  { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'fibs', 'quip', 'doodle', 'hang', 'idea'] },
-  { name: 'Cards & teams', c: '#1d8a86', ids: ['piles', 'heaps', 'eights', 'fish', 'dots', 'four'] }
+  { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'hang'] },
+  { name: 'Cards & more', c: '#1d8a86', ids: ['idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {

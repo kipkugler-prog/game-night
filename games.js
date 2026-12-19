@@ -1,6 +1,7 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219m';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219n';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261219n';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1276,6 +1277,130 @@ const truths = {
   validate(S, me, f) { if (S.phase === 'write' && (!f.t1 || !f.t2 || !f.l)) return 'Fill in all three, please.'; return ''; }
 };
 
+
+// ---------- Sound Mash ----------
+// A judge picks a funny prompt. Everyone else picks two sounds from their hand to match it.
+// The TV plays every pair, then the judge picks the best one. Sounds are made in sounds.js (no files).
+const MASH_PROMPTS = ['A robot learning to dance', 'Grandpa’s car on a cold morning', 'What a cat dreams about', 'A sneaky ninja who keeps tripping', 'The first day of school for a dinosaur', 'A superhero landing badly', 'What happens when you open the fridge at midnight', 'A wizard’s spell going wrong', 'The world’s worst magic trick', 'An alien ordering pizza', 'Dad trying to fix the sink', 'A snowman melting in slow motion', 'A pirate finding treasure', 'Santa getting stuck in the chimney', 'A baby’s first steps', 'A spaceship running out of gas', 'Mom finding the cookie jar empty', 'A chicken crossing a very busy road', 'A ghost who is scared of people', 'A goldfish’s exciting day', 'The dog after the vet', 'A princess sneezing', 'Your stomach during church', 'A race car that only goes backwards', 'Someone stepping on a LEGO', 'The world’s loudest library', 'A frog winning a talent show', 'Waking up on Christmas morning', 'The microwave popcorn is almost done', 'A ballerina elephant', 'A haunted video game', 'A monster under the bed who is very polite', 'A grandma on a skateboard', 'The last cookie on the plate', 'A volcano with hiccups', 'A sleepover at midnight', 'The teacher just left the room', 'A knight in squeaky armor', 'A bird learning to fly', 'A cowboy riding a tiny horse', 'A shark at the dentist', 'Morning in a house with 12 kids', 'The wifi just went out', 'A bee who lost its buzz', 'A really dramatic sneeze', 'A turtle in a race', 'What penguins do when nobody is watching', 'The family road trip, hour six', 'A genie popping out of a lamp', 'An octopus playing the drums'];
+const mash = {
+  id: 'mash', name: 'Sound Mash', color: '#f06d2f',
+  blurb: 'A judge picks a funny prompt. Everyone else picks two sounds that fit it. The TV plays them all, and the judge picks the best.',
+  settings: [{ k: 'n', label: 'Rounds', opts: [[0, 'Everyone judges once'], [3, '3'], [5, '5'], [8, '8']], def: 0 }],
+  check: (C, ps) => ps.length < 3 ? 'Needs at least 3 players.' : '',
+  fix(g) { g.judges = arr(g.judges); g.subs = arr(g.subs); g.hands = obj(g.hands); g.scores = obj(g.scores); },
+  start(H, o) {
+    const ps = shuffle(H.online().map(p => p.uid)); let judges = ps.slice();
+    const n = +o.n || ps.length; while (judges.length < n) judges = judges.concat(shuffle(ps)); judges = judges.slice(0, n);
+    H.S.g = { judges, i: 0, scores: {}, deck: shuffle(MASH_PROMPTS), hands: {}, subs: [] };
+    this.pick(H);
+  },
+  pick(H) {
+    const g = H.S.g, judge = g.judges[g.i];
+    if (g.deck.length < 2) g.deck = shuffle(MASH_PROMPTS);
+    const choices = [g.deck.pop(), g.deck.pop()];
+    H.phase('pick', { dur: 20, expect: [judge], view: { judge, choices, n: g.i + 1, of: g.judges.length } });
+  },
+  next(H) {
+    const S = H.S, g = S.g; this.fix(g);
+    if (S.phase === 'pick') {
+      const judge = S.view.judge, v = obj(H.inputs[judge]), prompt = S.view.choices[v.a === 1 ? 1 : 0];
+      const hands = {}; for (const u of others(H, judge)) hands[u] = shuffle(SOUNDS.map(s => s.id)).slice(0, 6);
+      g.hands = hands;
+      return H.phase('make', { dur: 50, expect: Object.keys(hands), view: { judge, prompt, n: S.view.n, of: S.view.of } });
+    }
+    if (S.phase === 'make') {
+      const subs = [];
+      for (const [u, v0] of Object.entries(obj(H.inputs))) { const s = arr(obj(v0).s); const hand = arr(g.hands[u]); if (s.length === 2 && s.every(x => hand.includes(x))) subs.push({ u, s }); }
+      g.subs = shuffle(subs);
+      if (!g.subs.length) return H.phase('reveal', { auto: 6, view: { ...S.view, subs: [], win: -1, none: 1 } });
+      const len = g.subs.reduce((t, x) => t + pairLen(x.s[0], x.s[1]) + 1.2, 0);
+      return H.phase('play', { auto: Math.ceil(len + 2), view: { ...S.view, subs: g.subs.map(x => ({ s: x.s })) } });
+    }
+    if (S.phase === 'play') return H.phase('judge', { dur: 40, expect: [S.view.judge], view: { ...S.view } });
+    if (S.phase === 'judge') {
+      const v = obj(H.inputs[S.view.judge]); let win = v.a != null && g.subs[v.a] ? v.a : -1, auto = 0;
+      if (win < 0) { win = Math.floor(Math.random() * g.subs.length); auto = 1; }
+      const w = g.subs[win]; add(g, w.u, 1000);
+      return H.phase('reveal', { auto: 9, view: { ...S.view, subs: g.subs.map(x => ({ s: x.s, u: x.u })), win, auto, gains: { [w.u]: 1000 } } });
+    }
+    if (S.phase === 'reveal') {
+      g.i++; if (g.i >= g.judges.length) return H.finish();
+      if (g.i % 4 === 0) return H.phase('scores', { auto: 6, view: {} });
+      return this.pick(H);
+    }
+    if (S.phase === 'scores') return this.pick(H);
+  },
+  pairHTML(x, i, P, { win = -1, show = false } = {}) {
+    return `<li id="mash${i}" data-s="${x.s[0]},${x.s[1]}" class="mpair${i === win ? ' win' : ''}" style="--ac:${ANS[i % 10].c}"><b>${ANS[i % 10].k}</b><span class="ms">${soundEmoji(x.s[0])} ${esc(soundName(x.s[0]))}</span><i>+</i><span class="ms">${soundEmoji(x.s[1])} ${esc(soundName(x.s[1]))}</span>${show && x.u ? `<em>${avatar(P[x.u], 'sm')}${esc(nameOf(P, x.u))}</em>` : ''}</li>`;
+  },
+  tv(S, P) {
+    const v = S.view, g = S.g || {};
+    if (S.phase === 'pick') return `<div class="center">${kicker(`Sound Mash · round ${v.n} of ${v.of}`)}<div class="ttwho">${avatar(P[v.judge], 'lg')}${big(`${nameOf(P, v.judge)} is the judge!`, 'huge')}</div><p class="sub">${esc(nameOf(P, v.judge))}, pick a prompt on your phone.</p></div>`;
+    if (S.phase === 'make') return `<div class="center">${kicker(`Judge: ${nameOf(P, v.judge)}`)}${big(v.prompt, 'huge')}<p class="sub">Everyone else: pick two sounds that fit. Tap a sound on your phone to hear it first.</p></div>`;
+    if (S.phase === 'play' || S.phase === 'judge') {
+      if (S.phase === 'play' && mashShown !== S.key) { mashShown = S.key; setTimeout(() => mashShow(arr(v.subs)), 700); }
+      return `${kicker(S.phase === 'play' ? 'Listen!' : `${nameOf(P, v.judge)}, pick the best one on your phone`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P)).join('')}</ol>${S.phase === 'judge' ? '<button class="ghost say" id="mashagain">Play them again</button>' : ''}`;
+    }
+    if (S.phase === 'reveal') {
+      if (v.none) return `<div class="center">${big('Nobody picked sounds!', 'huge')}<p class="sub">On to the next round.</p></div>`;
+      const w = arr(v.subs)[v.win];
+      if (w && mashShown !== S.key) { mashShown = S.key; setTimeout(() => playPair(w.s[0], w.s[1]), 500); }
+      return `${kicker(v.auto ? 'The judge didn’t pick, so the computer did' : `${nameOf(P, v.judge)} picked`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P, { win: v.win, show: true })).join('')}</ol>${w ? `<p class="sub">${esc(nameOf(P, w.u))} wins the round! +1,000</p>` : ''}`;
+    }
+    if (S.phase === 'scores') return rankTV(g.scores, P, 'Leaderboard');
+  },
+  phone(S, me, mine, P) {
+    const v = S.view, g = S.g || {};
+    if (S.phase === 'pick') {
+      if (v.judge !== me) return waitWho(P && P[v.judge], `${nameOf(P || {}, v.judge)} is the judge`, 'They’re picking a prompt…');
+      return choicesPhone(arr(v.choices), { mine, q: 'You’re the judge! Pick a prompt:' });
+    }
+    if (S.phase === 'make') {
+      if (v.judge === me) return lookTV('You’re the judge!', `Everyone is picking sounds for “${v.prompt}”.`);
+      if (mine) return wait('Sounds locked in!', 'Listen on the TV soon…', 'check');
+      const hand = arr(obj(g.hands)[me]);
+      return `<div class="pphone mphone"><p class="qk">Pick 2 sounds for</p><h2 class="mprompt">${esc(v.prompt)}</h2><p class="psmall">Tap ▶ to hear a sound. Tap a sound’s name to pick it. Order matters!</p><div class="mhand">${hand.map(id => `<div class="mcard" data-snd="${id}"><button type="button" class="mplay" data-hear="${id}" aria-label="Hear ${esc(soundName(id))}">▶</button><button type="button" class="mpick" data-pick="${id}"><span class="me">${soundEmoji(id)}</span>${esc(soundName(id))}<em></em></button></div>`).join('')}</div><div class="mbar"><button type="button" class="ghost" id="mhearpair" disabled>Hear my pair</button><button type="button" class="go big" id="msend" disabled>Send my 2 sounds</button></div></div>`;
+    }
+    if (S.phase === 'play') return lookTV('Listen to the TV!', v.judge === me ? 'Pick your favorite next.' : 'Can you tell which one is yours?');
+    if (S.phase === 'judge') {
+      if (v.judge !== me) return lookTV('The judge is choosing…', 'Fingers crossed!');
+      if (mine) return wait('Picked!', 'Look at the TV.', 'check');
+      return `<div class="pphone mphone"><p class="qk">You’re the judge</p><h2 class="mprompt">${esc(v.prompt)}</h2><p class="psmall">Tap ▶ to hear a pair again on your phone. Then pick the best one.</p><div class="mhand">${arr(v.subs).map((x, i) => `<div class="mcard"><button type="button" class="mplay" data-hearpair="${x.s[0]},${x.s[1]}" aria-label="Hear pair ${ANS[i % 10].k}">▶</button><button type="button" class="mpick" data-choice="${i}" style="--ac:${ANS[i % 10].c}"><b class="mk">${ANS[i % 10].k}</b>${soundEmoji(x.s[0])} ${esc(soundName(x.s[0]))} + ${soundEmoji(x.s[1])} ${esc(soundName(x.s[1]))}</button></div>`).join('')}</div></div>`;
+    }
+    if (S.phase === 'reveal') { const p = obj(v.gains)[me]; return p ? resultPhone(true, p, 'Your sounds won the round!', 'Winner!') : lookTV(v.none ? 'Next round!' : 'See who won on the TV!'); }
+    if (S.phase === 'scores') return lookTV('Leaderboard!', standingP(g.scores, me));
+    return lookTV();
+  },
+  bindPhone({ root, submit, S }) {
+    const box = root.querySelector('.mphone'); if (!box) return;
+    let picked = [];
+    const sync = () => {
+      for (const c of box.querySelectorAll('.mcard[data-snd]')) { const k = picked.indexOf(c.dataset.snd); c.classList.toggle('on', k >= 0); const em = c.querySelector('em'); if (em) em.textContent = k >= 0 ? (k ? '2nd' : '1st') : ''; }
+      const s = box.querySelector('#msend'), h = box.querySelector('#mhearpair'); if (s) s.disabled = picked.length !== 2; if (h) h.disabled = picked.length !== 2;
+    };
+    box.addEventListener('click', e => {
+      const hear = e.target.closest('[data-hear]'); if (hear) { play(hear.dataset.hear); return; }
+      const hp = e.target.closest('[data-hearpair]'); if (hp) { const [a, b] = hp.dataset.hearpair.split(','); playPair(a, b); return; }
+      const pk = e.target.closest('[data-pick]');
+      if (pk) { const id = pk.dataset.pick; const k = picked.indexOf(id); if (k >= 0) picked.splice(k, 1); else { if (picked.length === 2) picked.shift(); picked.push(id); play(id); } sync(); return; }
+      if (e.target.closest('#mhearpair') && picked.length === 2) { playPair(picked[0], picked[1]); return; }
+      if (e.target.closest('#msend') && picked.length === 2) submit({ s: picked.slice(), t: Date.now() });
+    });
+  }
+};
+let mashShown = '';
+// the TV plays each pair in turn and lights up its row
+function mashShow(subs) {
+  let t = 0;
+  subs.forEach((x, i) => {
+    setTimeout(() => { document.querySelectorAll('.mpair.now').forEach(el => el.classList.remove('now')); const el = document.getElementById('mash' + i); if (el) el.classList.add('now'); playPair(x.s[0], x.s[1]); }, t * 1000);
+    t += pairLen(x.s[0], x.s[1]) + 1.2;
+  });
+  setTimeout(() => document.querySelectorAll('.mpair.now').forEach(el => el.classList.remove('now')), t * 1000);
+}
+
+if (typeof document !== 'undefined') document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#mashagain')) mashShow([...document.querySelectorAll('.mpair')].map(li => ({ s: (li.dataset.s || '').split(',') })).filter(x => x.s.length === 2)); });
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -1296,5 +1421,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, survey, truths, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
-export const ORDER = ['trivia', 'survey', 'truths', 'fibs', 'quip', 'doodle', 'idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];
+export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
+export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];

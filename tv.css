@@ -579,3 +579,13 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .choices li{font-size:clamp(20px,min(1.9vw,3.3vh),48px)}
 .tv .hclue{font-size:clamp(22px,min(2vw,3.5vh),52px)}
 .tv .qbig.long{font-size:clamp(26px,min(3vw,5.2vh),74px)}
+/* Sound Mash */
+.mpairs{list-style:none;margin:.6em auto 0;padding:0;display:grid;gap:.45em;max-width:min(52em,94%);width:100%;font-size:clamp(18px,min(1.7vw,3vh),44px)}
+.mpair{display:flex;align-items:center;gap:.6em;padding:.45em .8em;border-radius:16px;background:rgba(255,255,255,.08);border:3px solid transparent;transition:transform .25s,background .25s,border-color .25s;font-weight:700}
+.mpair b{flex:0 0 auto;width:1.7em;height:1.7em;border-radius:50%;display:grid;place-items:center;background:var(--ac);color:#fff}
+.mpair .ms{flex:1 1 0;text-align:center}
+.mpair i{font-style:normal;opacity:.6}
+.mpair em{font-style:normal;display:flex;align-items:center;gap:.35em;font-size:.85em;opacity:.9}
+.mpair.now{background:color-mix(in srgb,var(--ac) 35%,transparent);border-color:var(--ac);transform:scale(1.02)}
+.mpair.win{background:color-mix(in srgb,#f5c542 30%,transparent);border-color:#f5c542;transform:scale(1.03)}
+#mashagain{margin:.8em auto 0;display:block;font-size:clamp(16px,1.2vw,30px)}

@@ -358,3 +358,17 @@ body.phone:has(#jf) .hostlink{display:flex}
 .hpclue{margin:.2em 0 .6em;font-size:1rem;line-height:1.3;font-weight:600;background:#fff;color:#1d2a24;border-radius:12px;padding:.55em .75em}
 .pform.survey .svt{margin:0;text-align:center;font-weight:800}
 .pform.survey label{font-size:19px}
+/* Sound Mash */
+.mphone .qk{margin:0;text-align:center;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:13px;opacity:.8}
+.mphone .mprompt{font-size:24px;line-height:1.2}
+.mhand{display:grid;gap:8px}
+.mcard{display:flex;gap:8px;align-items:stretch}
+.mplay{flex:0 0 52px;border:0;border-radius:14px;background:rgba(255,255,255,.14);color:inherit;font-size:22px}
+.mpick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;border:3px solid transparent;border-radius:14px;background:rgba(255,255,255,.08);color:inherit;font-size:18px;font-weight:700;font-family:inherit;padding:12px}
+.mpick .me{font-size:26px}
+.mpick em{margin-left:auto;font-style:normal;font-size:13px;background:#f06d2f;color:#fff;border-radius:99px;padding:0 8px}
+.mpick em:empty{display:none}
+.mpick .mk{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ac);color:#fff}
+.mcard.on .mpick{border-color:#f06d2f;background:rgba(240,109,47,.22)}
+.mbar{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:8px}
+.mbar button:disabled{opacity:.45}
