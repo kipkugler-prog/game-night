@@ -1,0 +1,9 @@
+# Game Night
+
+TV party games played with your phones. Open `tv.html` on the TV, then everyone joins on their phone at the site address with the 4-letter room code (up to 20 players).
+
+Games: Trivia Showdown (Stick of Joseph, Money Smarts, Big World), Name That Idea (PsychToons study books), Fake Out, Quip Off, Doodle Dash and Piles.
+
+- All questions live in `content.js`. Edit it and push to change them.
+- `?dev=1` on either page uses a local test server instead of the live database.
+- Game Night shares the realtime database with Pinewood Party (rooms are separate).
