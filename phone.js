@@ -4,7 +4,7 @@ import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } 
 import { GAMES, TROPHY } from './games.js?v=20261219';
 
 const KEY = 'gn-join';
-let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1;
+let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';
 const room = p => `rooms/${code}${p ? '/' + p : ''}`;
 const app = $('#app');
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
@@ -134,8 +134,9 @@ function finalView() {
 
 function render() {
   if (!S || !code) return;
-  const sig = `${S.key}|${S.phase}|${mine ? 1 : 0}`;
+  const lg = GAMES[S.game], sig = `${S.key}|${S.phase}|${mine ? 1 : 0}${lg && lg.live && S.phase !== 'final' ? '|' + (S.seq || 0) : ''}`;
   if (sig === shown) { renderTop(); return; }
+  const base = sig.split('|').slice(0, 2).join('|'), again = base === shownBase; shownBase = base;
   shown = sig; autoSent = ''; pad = null;
   const g = GAMES[S.game], inGame = g && S.game !== 'lobby';
   let body;
@@ -144,7 +145,7 @@ function render() {
   else body = g.phone(S, me, mine, P) || '';
   const v = obj(S.view), n = v.n || v.turn, of = v.of;
   const tag = inGame ? `<p class="pgame"><i></i><span>${esc(g.name)}</span>${n && of && S.phase !== 'final' ? `<span class="pstep">${n} of ${of}</span>` : ''}</p>` : '';
-  app.innerHTML = `<header class="ptop"><span class="topinfo" id="topinfo"></span><span class="ptimer" id="ptimer" hidden></span></header><main class="pmain" data-game="${esc(S.game)}" data-phase="${esc(S.phase)}" style="--gc:${g ? g.color : '#45c6bf'}">${tag}<div class="pbody">${body}</div></main>`;
+  app.innerHTML = `<header class="ptop"><span class="topinfo" id="topinfo"></span><span class="ptimer" id="ptimer" hidden></span></header><main class="pmain" data-game="${esc(S.game)}" data-phase="${esc(S.phase)}" style="--gc:${g ? g.color : '#45c6bf'}">${tag}<div class="pbody${again ? ' still' : ''}">${body}</div></main>`;
   renderTop(); bind(); clock();
 }
 
@@ -184,7 +185,8 @@ function bind() {
     };
   }
   if ($('#pad')) setupPad();
-  if (g && g.bindPhone && S.phase !== 'final') g.bindPhone({ root: app, submit, S, me });
+  // send: for real-time games, an action that doesn't lock the phone (each one gets a fresh stamp so the TV sees it)
+  if (g && g.bindPhone && S.phase !== 'final') g.bindPhone({ root: app, submit, S, me, send: v => net.set(room(`inputs/${S.key}/${me}`), { ...v, q: Date.now() + Math.random() }), rerender: () => { shown = ''; render(); } });
 }
 function clock() {
   const t = $('#ptimer'); if (!t || !S) return;

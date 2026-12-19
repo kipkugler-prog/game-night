@@ -44,6 +44,7 @@ body.phone button{touch-action:manipulation}
 .pgame i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--gc);box-shadow:0 0 0 3px rgba(255,255,255,.12)}
 .pgame span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pgame .pstep{margin-left:auto;flex:none;letter-spacing:.04em;color:var(--gold)}
+.pbody.still{animation:none!important}
 .pbody{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;animation:pin .28s ease-out}
 @keyframes pin{from{opacity:0;transform:translateY(8px)}}
 
@@ -304,3 +305,25 @@ body.phone:has(#jf) .hostlink{display:flex}
 .pcastle.ph .ppile.ok .pcd{box-shadow:0 0 0 4px #8ff0b4,0 4px 14px rgba(143,240,180,.8)}
 .ppass{justify-self:center;min-height:48px;padding:0 28px;font:700 18px var(--fd)}
 .ppass.must{background:var(--gold);color:#1d2330}
+
+/* ---------- Holiday Heaps ---------- */
+.hhphone{display:grid;gap:8px;padding-bottom:16px;touch-action:manipulation}
+.hhphone h3{margin:4px 0 0;font:600 17px var(--fd);text-align:center;color:#ffd23f}
+.hhphone .hhcount{margin:0;text-align:center;font-weight:800}
+.hhphone .hhcount b{font:600 26px var(--fd);color:#5fe0b5}
+.hhphone .hhrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,#1f7a4d,#155f3b 60%,#0e4529);border:3px solid #b8302a;justify-items:center}
+.hhphone .hhrow .hcard{--w:68px}
+.hhphone .hhrow.many .hcard{--w:62px}
+.hhphone .hhhand{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center;min-height:110px;align-items:center;padding:8px;border-radius:16px;background:var(--glass)}
+.hhphone .hhhand .hcard{--w:72px}
+.hhphone .hhhand .phint{grid-column:1/-1;margin:0;text-align:center;font-weight:700;color:#ffd23f}
+.hhphone .hhpiles{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;justify-items:center}
+.hhphone .hhpiles .hcard{--w:50px}
+.hhphone .hcard.sel{outline:4px solid #ffd23f;outline-offset:2px;transform:translateY(-4px)}
+.hhphone .hcard.want{box-shadow:0 0 0 4px #8ff0b4}
+.hhphone .hcard.held{outline:4px solid #ffd23f;outline-offset:2px;transform:translateY(-6px)}
+.hhphone .hcard.done{background:#fff6d6;border-color:#c99a00}
+.hhphone .hcard.sending{opacity:.6}
+.hhphone button.hcard{padding:4%;cursor:pointer}
+.hhshout{justify-self:center;font:700 30px var(--fd);background:#ffd23f;color:#7a1d17;border:3px solid #fffaf0;border-radius:999px;padding:8px 36px;box-shadow:0 5px 0 #b07f00;animation:hhpulse 1s infinite}
+@keyframes hhpulse{50%{transform:scale(1.07)}}

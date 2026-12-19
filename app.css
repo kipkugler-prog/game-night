@@ -42,6 +42,7 @@ button{font:inherit;cursor:pointer}
 .timer.low{background:var(--bad);color:#fff;animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
 .stage{overflow:auto;padding:0 2.4vw 1vh;display:flex;flex-direction:column}
+.stage>.anim.still{animation:none}
 .stage>.anim{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.2vh;animation:pop .35s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){.stage>.anim{animation:none}.timer.low{animation:none}}
@@ -228,3 +229,11 @@ body:has(#jf) .hostlink{display:block}
 .ppile .pval{position:absolute;right:-.55em;top:-.6em;z-index:2;min-width:1.7em;height:1.7em;padding:0 .25em;border-radius:1em;display:grid;place-items:center;background:#1d2330;color:#fff;font:700 .95em/1 var(--fd);border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.4)}
 .ppile .pval.r{background:#d23a2e}
 .ppile .pn{position:absolute;left:-.5em;bottom:-.5em;z-index:2;min-width:1.5em;height:1.5em;border-radius:1em;display:grid;place-items:center;background:var(--gold,#ffd23f);color:#1d2330;font:700 .75em/1 var(--fd)}
+
+/* ---------- Holiday Heaps cards ---------- */
+.hcard{--w:5em;position:relative;display:inline-grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;width:var(--w);aspect-ratio:5/7;padding:4%;border-radius:calc(var(--w) * .12);background:#fffaf0;border:2px solid #3a2a2a;box-shadow:0 .2em .5em rgba(0,0,0,.35);color:#3a2a2a;font:inherit;box-sizing:border-box}
+.hcard svg{width:94%;height:auto}
+.hcard small{font:800 calc(var(--w) * .12)/1.05 var(--fb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hcard.back{background:repeating-linear-gradient(45deg,#c8352d 0 8px,#d8463c 8px 16px);border-color:#fffaf0;box-shadow:0 0 0 2px #3a2a2a,0 .2em .5em rgba(0,0,0,.35)}
+.hcard.back::after{content:'❄';position:absolute;inset:0;display:grid;place-items:center;color:#fffaf0;font-size:calc(var(--w) * .45)}
+.hcard.pop{animation:pcdpop .45s cubic-bezier(.2,1.6,.4,1)}

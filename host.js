@@ -18,6 +18,7 @@ const ICON = {
   doodle: '<path d="M4 20l1.2-4.6L16.4 4.2a2.2 2.2 0 0 1 3.1 0l.3.3a2.2 2.2 0 0 1 0 3.1L8.6 18.8z"/><path d="M14.5 6l3.5 3.5"/>',
   fibs: '<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M8.5 11h7M8.5 15.5h2.5M13.5 15.5h2"/>',
   quip: '<path d="M3.5 5h11v7.5h-6l-3.5 3v-3H3.5z"/><path d="M17 8.5h3.5v7.5H19v3l-3.5-3h-5v-1.5"/>',
+  heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
 };
 const CARD = {
@@ -26,7 +27,8 @@ const CARD = {
   fibs: { tag: 'Fool everyone with a fake answer', need: '2+ players' },
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
-  piles: { tag: 'Take over the castle', need: 'Take turns' }
+  piles: { tag: 'Take over the castle', need: 'Take turns' },
+  heaps: { tag: 'A Christmas race, no turns', need: 'All at once' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
@@ -127,8 +129,17 @@ function advance() {
 
 // ---------- timing ----------
 function expectedOnline() { return Object.keys(obj(S.expect)).filter(u => P[u] && P[u].online !== false); }
+const LIVESEEN = {};
 function onInputs() {
   renderProgress();
+  // real-time games (everyone plays at once): handle each new action as it arrives, then share the new state
+  const gm = GAMES[S.game];
+  if (gm && gm.live && gm.onInput && S.phase === gm.livePhase) {
+    let changed = false;
+    for (const [u, v] of Object.entries(INPUTS)) { const q = obj(v).q; if (q && LIVESEEN[S.key + u] !== q) { LIVESEEN[S.key + u] = q; if (gm.onInput(H, u, obj(v))) changed = true; if (S.phase !== gm.livePhase) break; } }
+    if (changed) commit();
+    return;
+  }
   if (S.expect) { const ex = expectedOnline(); if (ex.length && ex.every(u => INPUTS[u])) { const k = S.key; setTimeout(() => { if (S.key === k) advance(); }, 800); } }
 }
 function onPlayers() {
@@ -155,7 +166,8 @@ function render() {
   document.body.dataset.game = S.game;
   document.body.dataset.phase = S.phase || '';
   if (game) document.body.style.setProperty('--gc', game.color); else document.body.style.removeProperty('--gc');
-  if (shownKey === S.key + ':' + S.phase && S.game !== 'lobby') { renderProgress(); return; }
+  if (shownKey === S.key + ':' + S.phase && S.game !== 'lobby' && !(game && game.live && S.phase !== 'final')) { renderProgress(); return; }
+  const again = shownKey === S.key + ':' + S.phase;
   shownKey = S.key + ':' + S.phase;
   if (S.game === 'lobby') { renderLobby(); return; }
   if (S.phase === 'final') {
@@ -164,7 +176,7 @@ function render() {
     $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick">${esc(g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}<button class="go big" id="tolobby">Back to the game menu</button></div></div>`;
     $('#tolobby').onclick = toLobby; renderProgress(); return;
   }
-  $('#stage').innerHTML = `<div class="anim" data-phase="${esc(S.phase)}" style="--gc:${game.color}">${game.tv(S, P) || ''}</div>`;
+  $('#stage').innerHTML = `<div class="anim${again ? ' still' : ''}" data-phase="${esc(S.phase)}" style="--gc:${game.color}">${game.tv(S, P) || ''}</div>`;
   after(); renderProgress();
 }
 function after() {

@@ -412,3 +412,23 @@ body.tv[data-game="lobby"] #cupbox{background:rgba(14,16,44,.72)}
 .tonight h3{margin:0 0 .6vh;font:600 1em var(--fd);opacity:.85}
 .tonight p{margin:0;display:flex;flex-wrap:wrap;gap:.45em}
 .tonight span{padding:.3em .8em;border-radius:999px;background:var(--c);color:#fff;font:700 .85em var(--fb);box-shadow:0 .2em .6em -.2em rgba(0,0,0,.5)}
+
+/* ---------- Holiday Heaps ---------- */
+.hhcount .hhrules{margin:2vh auto 0;max-width:34em;text-align:left;font:600 1.25em/1.5 var(--fd)}
+.hhwrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(16em,24em);gap:2vw;align-items:center}
+.hhmid{display:grid;justify-items:center;gap:2vh;padding:3vh 2vw;border-radius:28px;background:radial-gradient(ellipse at 50% 35%,#1f7a4d,#155f3b 60%,#0e4529);border:.35em solid #b8302a;box-shadow:var(--lift),inset 0 0 0 .2em #f6e7c8}
+.hhmid h2{margin:0;font:600 1.8em var(--fd);color:#ffd23f}
+.hhrow{display:grid;grid-template-columns:repeat(4,auto);gap:1.6vh 1.4vw}
+.hhrow.many{grid-template-columns:repeat(6,auto)}
+.tv .hhrow .hcard{--w:min(8em,14vh)}
+.tv .hhrow.many .hcard{--w:min(6.6em,12vh)}
+.hhfeed{list-style:none;margin:0;padding:0;display:grid;gap:.3em;text-align:center;font:600 1.05em var(--fd);min-height:5em}
+.hhfeed li:first-child{color:#ffd23f;font-size:1.15em}
+.hhppl{list-style:none;margin:0;padding:1.6vh 1vw;display:grid;gap:.45em;background:var(--glass);border:1px solid var(--glassEdge);border-radius:24px;box-shadow:var(--lift);max-height:100%;overflow:hidden}
+.hhppl.many{grid-template-columns:1fr 1fr;font-size:.82em}
+.hhppl li{display:flex;align-items:center;gap:.5em;padding:.25em .4em;border-radius:10px}
+.hhppl li.ready{background:rgba(255,210,63,.22);box-shadow:inset 0 0 0 2px #ffd23f}
+.hhppl .nm{flex:1;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hhppl .dots{display:flex;gap:.2em}
+.hhppl .dots i{width:.75em;height:.75em;border-radius:50%;background:rgba(255,255,255,.2)}
+.hhppl .dots i.on{background:#5fe0b5}

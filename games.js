@@ -523,6 +523,109 @@ const piles = {
   }
 };
 
+// ---------- Holiday Heaps (real-time race, everyone at once) ----------
+// Everyone has 6 face-down piles of 4 Christmas cards on their phone; the middle cards are on the TV (and the phone).
+// Hold one pile at a time and swap a card with the middle. 4 of the same thing (any colors) finishes a pile. Finish all 6, then tap HEAPS!
+// A card is one number: item * 4 + color. Points: 500 per finished pile, 2,000 for the first HEAPS!
+const HH = () => window.HEAPS || { ITEMS: [], COLORS: [], CNAMES: [] };
+const hIt = c => Math.floor(c / 4), hCo = c => c % 4;
+const hName = c => (HH().ITEMS[hIt(c)] || [])[1] || '';
+const hCard = (c, cls = '', tag = 'span', attrs = '') => c == null || c < 0 ? `<${tag} class="hcard back ${cls}"${attrs}></${tag}>`
+  : `<${tag} class="hcard ${cls}"${attrs}${tag === 'button' ? ` type="button" aria-label="${esc(HH().CNAMES[hCo(c)] + ' ' + hName(c).toLowerCase())}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true">${(HH().ITEMS[hIt(c)] || [, , () => ''])[2](HH().COLORS[hCo(c)])}</svg><small>${esc(hName(c))}</small></${tag}>`;
+const hFull = pl => pl.every(c => hIt(c) === hIt(pl[0]));
+const heaps = {
+  id: 'heaps', name: 'Holiday Heaps', color: '#b8302a', live: true, livePhase: 'race',
+  blurb: 'A Christmas race with no turns. Swap cards with the middle to make 6 piles of 4 matching Christmas things, then tap HEAPS! first.',
+  settings: [{ k: 'mid', label: 'Middle cards', opts: [['auto', 'Auto'], [4, '4'], [8, '8'], [12, '12']], def: 'auto' }],
+  check: () => '',
+  start(H, o) {
+    const us = H.online().slice(0, 20).map(p => p.uid), n = us.length;
+    const mid = o.mid === 'auto' || !o.mid ? (n <= 3 ? 4 : n <= 8 ? 8 : 12) : +o.mid;
+    const items = shuffle(HH().ITEMS.map((_, i) => i)), sets = n * 6 + mid / 4;
+    let deck = []; for (let k = 0; k < sets; k++) { const it = items[k % items.length]; for (let co = 0; co < 4; co++) deck.push(it * 4 + co); }
+    deck = shuffle(deck);
+    const piles = {}, done = {};
+    for (const u of us) { piles[u] = Array.from({ length: 6 }, () => deck.splice(0, 4)); done[u] = [0, 0, 0, 0, 0, 0]; }
+    const center = deck;
+    for (const u of us) for (const pl of piles[u]) if (hFull(pl)) { const m = center.findIndex(c => hIt(c) !== hIt(pl[0])); [pl[3], center[m]] = [center[m], pl[3]]; }
+    H.S.g = { order: us, piles, done, center, ready: {}, feed: [], scores: {}, last: -1 };
+    H.phase('count', { auto: 5, view: {} });
+  },
+  next(H) {
+    const S = H.S, g = S.g;
+    if (S.phase === 'count') return H.phase('race', { view: { t0: H.now() } });
+    if (S.phase === 'race') return H.finish(); // the host's Next / End button stops the race
+  },
+  onInput(H, u, v) {
+    const g = H.S.g; if (!g.piles[u]) return false;
+    const done = arr(g.done[u]), P = H.P;
+    if (v.op === 'shout') {
+      if (!obj(g.ready)[u]) return false;
+      g.scores[u] = (g.scores[u] || 0) + 2000;
+      H.finish(); H.S.view.champ = `${nameOf(P, u)} shouted HEAPS!`;
+      return true;
+    }
+    if (v.op !== 'swap') return false;
+    const p = v.p, k = v.k, m = v.m, pl = arr(g.piles[u][p]);
+    if (!pl.length || done[p] || !(k >= 0 && k < 4) || !(m >= 0 && m < g.center.length) || g.center[m] !== v.c) return false;
+    [pl[k], g.center[m]] = [g.center[m], pl[k]]; g.piles[u][p] = pl; g.last = m;
+    if (hFull(pl)) {
+      done[p] = 1; g.done[u] = done; g.scores[u] = (g.scores[u] || 0) + 500;
+      const d = done.filter(Boolean).length;
+      g.feed = [`${nameOf(P, u)} made a set of ${hName(pl[0]).toLowerCase()}s (${d} of 6)`, ...arr(g.feed)].slice(0, 4);
+      if (d >= 6) { g.ready = { ...obj(g.ready), [u]: 1 }; g.feed = [`${nameOf(P, u)} is ready to shout HEAPS!`, ...g.feed].slice(0, 4); }
+    }
+    return true;
+  },
+  tv(S, P) {
+    const g = S.g;
+    if (S.phase === 'count') return `<div class="center hhcount">${kicker('Holiday Heaps')}${big('Get ready to race!', 'huge')}<ol class="hhrules"><li>Tap one of your piles on your phone to pick it up.</li><li>Tap a card in your hand, then a middle card, to swap them.</li><li>4 of the same Christmas thing finishes a pile. Colors don’t matter!</li><li>Finish all 6 piles, then tap <b>HEAPS!</b> first.</li></ol></div>`;
+    const ppl = g.order.map(u => { const d = arr(g.done[u]); return `<li class="${obj(g.ready)[u] ? 'ready' : ''}">${avatar(P[u], 'sm')}<span class="nm">${esc(nameOf(P, u))}</span><span class="dots">${d.map(x => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span></li>`; }).join('');
+    return `<div class="hhwrap"><div class="hhmid"><h2>The middle</h2><div class="hhrow${g.center.length > 8 ? ' many' : ''}">${g.center.map((c, i) => hCard(c, i === g.last ? 'pop' : '')).join('')}</div><ul class="hhfeed">${arr(g.feed).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div><ul class="hhppl${g.order.length > 10 ? ' many' : ''}">${ppl}</ul></div>`;
+  },
+  loc: { key: '', held: -1, sel: null },
+  phone(S, me, mine, P = {}) {
+    const g = S.g; if (!g || !g.piles || !g.piles[me]) return lookTV('Watching this one', 'You joined after the race started. Cheer from the couch!');
+    if (S.phase === 'count') return wait('Get ready!', 'Tap a pile to pick it up, then swap cards with the middle.', 'star');
+    const L = this.loc; if (L.key !== S.key) { L.key = S.key; L.held = -1; L.sel = null; }
+    const done = arr(g.done[me]); if (L.held >= 0 && done[L.held]) { L.held = -1; L.sel = null; }
+    const held = L.held >= 0 ? arr(g.piles[me][L.held]) : null, want = new Set((held || []).map(hIt));
+    const d = done.filter(Boolean).length;
+    if (L.sel && L.sel.f === 'c' && g.center[L.sel.i] !== L.sel.c) L.sel = null;
+    return `<div class="hhphone">
+      <p class="hhcount"><b>${d}</b> of 6 piles done</p>
+      ${obj(g.ready)[me] ? '<button type="button" class="hhshout" data-hshout="1">HEAPS!</button>' : ''}
+      <h3>The middle</h3>
+      <div class="hhrow ph${g.center.length > 8 ? ' many' : ''}">${g.center.map((c, m) => hCard(c, (want.has(hIt(c)) ? 'want ' : '') + (L.sel && L.sel.f === 'c' && L.sel.i === m ? 'sel' : ''), 'button', ` data-hm="${m}"`)).join('')}</div>
+      <h3>${held ? 'In your hand' : 'Tap a pile to pick it up'}</h3>
+      <div class="hhhand">${held ? held.map((c, k) => hCard(c, L.sel && L.sel.f === 'h' && L.sel.i === k ? 'sel' : '', 'button', ` data-hk="${k}"`)).join('') : '<p class="phint">Your piles are face down. Remember what is in each one!</p>'}</div>
+      <h3>Your piles</h3>
+      <div class="hhpiles">${arr(g.piles[me]).map((pl, i) => done[i] ? hCard(arr(pl)[0], 'done') : hCard(i === L.held ? arr(pl)[0] : null, i === L.held ? 'held' : '', 'button', ` data-hp="${i}"`)).join('')}</div>
+    </div>`;
+  },
+  bindPhone({ root, S, me, send, rerender }) {
+    const box = root.querySelector('.hhphone'); if (!box) return;
+    const L = this.loc, g = S.g;
+    box.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      const t = e.target.closest('button'); if (!t) return; e.preventDefault();
+      if (t.dataset.hshout) { send({ op: 'shout' }); t.disabled = true; t.textContent = 'HEAPS!!!'; return; }
+      if (t.dataset.hp != null) { const i = +t.dataset.hp; L.held = L.held === i ? -1 : i; L.sel = null; rerender(); return; }
+      if (L.held < 0) { if (t.dataset.hm != null) { const h = box.querySelector('.hhhand .phint'); if (h) h.textContent = 'Pick up one of your piles first.'; } return; }
+      const pick = t.dataset.hk != null ? { f: 'h', i: +t.dataset.hk } : t.dataset.hm != null ? { f: 'c', i: +t.dataset.hm, c: g.center[+t.dataset.hm] } : null;
+      if (!pick) return;
+      const s = L.sel;
+      if (s && s.f !== pick.f) {
+        const k = s.f === 'h' ? s.i : pick.i, m = s.f === 'c' ? s.i : pick.i;
+        L.sel = null; send({ op: 'swap', p: L.held, k, m, c: g.center[m] });
+        box.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); t.classList.add('sending');
+        return;
+      }
+      L.sel = s && s.f === pick.f && s.i === pick.i ? null : pick; rerender();
+    });
+  }
+};
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -543,5 +646,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, idea, fibs, quip, doodle, piles };
-export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles'];
+export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps };
+export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps'];
