@@ -518,3 +518,11 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .gcard .sets{margin-top:auto!important}
 .tv .gcard select,.tv .gcard .sets input[data-k]{min-height:2em}
 .tv .gcard .go{min-height:2.3em}
+/* TV-sized text: cards grow their text with the screen and only take the room they need */
+.tv .cards{grid-template-rows:none;grid-auto-rows:auto;align-content:start;gap:2.2vh 1.1vw}
+.tv .gcard{font-size:clamp(15px,1.12vw,34px);padding:.9em .9em .9em}
+.tv .gcard .tag{font-size:.82em}
+.tv .gcard .need{font-size:.78em}
+.mtab{font-size:clamp(14px,.95vw,28px)}
+.tv .menuhead{font-size:clamp(20px,1.5vw,44px)}
+.pgbtn{font-size:clamp(18px,1.2vw,34px)}
