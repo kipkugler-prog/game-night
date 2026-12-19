@@ -845,6 +845,230 @@ const fish = {
   }
 };
 
+// ---------- team games: the room splits into two teams; each team's phones vote on its move ----------
+const TEAMS = [{ n: 'Red team', c: '#e2462f' }, { n: 'Blue team', c: '#2f7de2' }];
+function tSplit(H) {
+  const hum = H.online().map(p => p.uid);
+  if (hum.length === 1) return [[hum[0]], ['cpu']];
+  const t = [[], []]; hum.forEach((u, i) => t[i % 2].push(u)); return t;
+}
+const tFix = g => { const tm = obj(g.teams); g.teams = [arr(tm[0]), arr(tm[1])]; g.scores = obj(g.scores); };
+const tOf = (g, u) => g.teams[0].includes(u) ? 0 : g.teams[1].includes(u) ? 1 : -1;
+const tLive = (H, g, t) => g.teams[t].filter(u => u !== 'cpu' && H.P[u] && H.P[u].online !== false);
+function tVote(H, t, view, dur = 30) {
+  const g = H.S.g, live = tLive(H, g, t);
+  if (!live.length) H.phase('vote', { auto: 1.6, view: { ...view, t, cpu: 1 } });
+  else H.phase('vote', { dur, expect: live, view: { ...view, t } });
+}
+// the most popular valid choice from team t's phones (ties: earliest vote); null if nobody voted something valid
+function tTally(H, t, ok) {
+  const g = H.S.g, n = {}, first = {};
+  for (const u of g.teams[t]) { const x = obj(H.inputs[u]); if (x.m == null || !ok(x.m)) continue; const k = String(x.m); n[k] = (n[k] || 0) + 1; first[k] = Math.min(first[k] || Infinity, x.t || 0); }
+  const ks = Object.keys(n); if (!ks.length) return null;
+  ks.sort((a, b) => n[b] - n[a] || first[a] - first[b]); return { m: ks[0], votes: n[ks[0]], of: Object.values(n).reduce((a, b) => a + b, 0) };
+}
+const tName = (g, t) => g.teams[t].includes('cpu') ? 'Robo Rex' : TEAMS[t].n;
+function tSide(g, P, cur, extra = () => '') {
+  return [0, 1].map(t => `<div class="tteam${t === cur ? ' on' : ''}" style="--tc:${TEAMS[t].c}"><header><h3>${esc(tName(g, t))}</h3>${extra(t)}</header><ul>${g.teams[t].map(u => `<li>${cAv(P, u)}<span class="nm">${esc(u === 'cpu' ? 'Robo Rex' : nameOf(P, u))}</span></li>`).join('')}</ul></div>`).join('');
+}
+function tScore(H, pts) { const g = H.S.g; g.scores = {}; [0, 1].forEach(t => g.teams[t].forEach(u => { if (u !== 'cpu') g.scores[u] = Math.max(0, Math.round(pts[t])); })); }
+const tPhoneHead = (g, S, me) => {
+  const t = tOf(g, me), v = S.view, mine = v.t === t && !v.cpu;
+  return { t, mine, head: `<p class="tbadge" style="--tc:${t < 0 ? '#888' : TEAMS[t].c}">${t < 0 ? 'Watching' : esc(TEAMS[t].n)}</p><h2>${t < 0 ? 'Watch the TV' : mine ? 'Your team’s move! Vote:' : `${esc(tName(g, v.t))} is choosing…`}</h2>` };
+};
+
+// ---------- Dots and Boxes (teams) ----------
+// Lines: "h r c" (horizontal, row r of dots, between columns c and c+1) and "v r c". Close a box and your team goes again.
+const dots = {
+  id: 'dots', name: 'Dots and Boxes', color: '#3a7bd5',
+  blurb: 'Two teams take turns drawing a line. Close a box to claim it and go again. Your team votes on each line from its phones.',
+  settings: [{ k: 'size', label: 'Board', opts: [[3, '3 × 3'], [4, '4 × 4'], [5, '5 × 5']], def: 4 }],
+  check: () => '',
+  fix(g) { tFix(g); g.lines = obj(g.lines); g.box = obj(g.box); },
+  all(n) { const L = []; for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) L.push(`h${r}_${c}`); for (let r = 0; r < n; r++) for (let c = 0; c <= n; c++) L.push(`v${r}_${c}`); return L; },
+  sides(g, r, c, L = g.lines) { return [`h${r}_${c}`, `h${r + 1}_${c}`, `v${r}_${c}`, `v${r}_${c + 1}`].filter(k => L[k] != null).length; },
+  boxesOf(n, k) { const [d, a, b] = [k[0], ...k.slice(1).split('_').map(Number)], o = []; if (d === 'h') { if (a > 0) o.push([a - 1, b]); if (a < n) o.push([a, b]); } else { if (b > 0) o.push([a, b - 1]); if (b < n) o.push([a, b]); } return o; },
+  start(H, o) {
+    const n = +o.size || 4;
+    H.S.g = { teams: tSplit(H), n, lines: {}, box: {}, turn: 0, scores: {}, msg: 'Red team goes first.' };
+    this.go(H);
+  },
+  go(H) { const g = H.S.g; tVote(H, g.turn, { msg: g.msg }, 30); },
+  cpu(g) {
+    const free = this.all(g.n).filter(k => g.lines[k] == null);
+    const gain = free.filter(k => this.boxesOf(g.n, k).some(([r, c]) => this.sides(g, r, c) === 3)); if (gain.length) return gain[0];
+    const safe = free.filter(k => this.boxesOf(g.n, k).every(([r, c]) => this.sides(g, r, c) < 2));
+    const pool = safe.length ? safe : free; return pool[Math.floor(Math.random() * pool.length)];
+  },
+  next(H) {
+    const g = H.S.g; this.fix(g); if (H.S.phase !== 'vote') return;
+    const t = g.turn, ok = k => typeof k === 'string' && /^[hv]\d+_\d+$/.test(k) && this.all(g.n).includes(k) && g.lines[k] == null;
+    const pick = tTally(H, t, ok), k = pick ? pick.m : this.cpu(g);
+    g.lines[k] = t; let got = 0;
+    for (const [r, c] of this.boxesOf(g.n, k)) if (this.sides(g, r, c) === 4) { g.box[`${r}_${c}`] = t; got++; }
+    const cnt = [0, 1].map(x => Object.values(g.box).filter(v => v === x).length);
+    tScore(H, cnt.map(c => c * 200));
+    const who = tName(g, t);
+    g.msg = got ? `${who} closed ${got === 2 ? 'two boxes' : 'a box'} and goes again!` : `${who} drew a line${pick && pick.of > 1 ? ` (${pick.votes} of ${pick.of} votes)` : ''}.`;
+    g.last = k;
+    if (Object.keys(g.lines).length === this.all(g.n).length) {
+      const w = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
+      if (w >= 0) g.teams[w].forEach(u => { if (u !== 'cpu') g.scores[u] += 1000; });
+      H.finish(); H.S.view.champ = w < 0 ? `A tie, ${cnt[0]} boxes each!` : `${tName(g, w)} wins, ${cnt[w]} boxes to ${cnt[1 - w]}!`; return;
+    }
+    if (!got) g.turn = 1 - t;
+    this.go(H);
+  },
+  board(g, { live = false, last = '' } = {}) {
+    const n = g.n, S = 100, P = 14, W = n * S + P * 2; let s = '';
+    for (const [k, t] of Object.entries(g.box)) { const [r, c] = k.split('_').map(Number); s += `<rect x="${P + c * S + 6}" y="${P + r * S + 6}" width="${S - 12}" height="${S - 12}" rx="10" fill="${TEAMS[t].c}" opacity=".85"/>`; }
+    for (const k of this.all(n)) {
+      const [r, c] = k.slice(1).split('_').map(Number), h = k[0] === 'h';
+      const x1 = P + c * S, y1 = P + r * S, x2 = h ? x1 + S : x1, y2 = h ? y1 : y1 + S, t = g.lines[k];
+      if (t != null) s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${TEAMS[t].c}" stroke-width="${k === last ? 13 : 9}" stroke-linecap="round"${k === last ? ' class="dlast"' : ''}/>`;
+      else if (live) s += `<line class="dl" data-dl="${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.16)" stroke-width="22" stroke-linecap="round"/>`;
+      else s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.12)" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>`;
+    }
+    for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) s += `<circle cx="${P + c * S}" cy="${P + r * S}" r="8" fill="#fffdf8"/>`;
+    return `<svg class="dboard" viewBox="0 0 ${W} ${W}" role="img" aria-label="Dots and boxes board">${s}</svg>`;
+  },
+  count(g, t) { return Object.values(g.box).filter(v => v === t).length; },
+  tv(S, P) {
+    const g = S.g; this.fix(g); const v = S.view;
+    return `<div class="twrap"><aside class="tside">${kicker('Dots and Boxes')}${tSide(g, P, v.t, t => `<b>${this.count(g, t)}</b>`)}</aside><div class="tmid"><h2 class="tturn" style="--tc:${TEAMS[v.t].c}">${esc(tName(g, v.t))}’s turn</h2>${this.board(g, { last: g.last })}<p class="pmsg">${esc(v.msg || '')}</p></div></div>`;
+  },
+  phone(S, me, voted) {
+    const g = S.g; this.fix(g); const { mine, head } = tPhoneHead(g, S, me);
+    if (voted && mine) return wait('Vote in!', 'Waiting for the rest of your team…', 'check');
+    return `<div class="pphone tphone dphone">${head}${this.board(g, { live: mine, last: g.last })}<p class="psmall">${mine ? 'Tap a line. Most votes wins; if nobody votes, the computer picks.' : esc(S.view.msg || '')}</p></div>`;
+  },
+  bindPhone({ root, submit }) {
+    const box = root.querySelector('.dphone'); if (!box) return;
+    box.addEventListener('click', e => { const l = e.target.closest('[data-dl]'); if (l) submit({ m: l.dataset.dl, t: Date.now() }); });
+  }
+};
+
+// ---------- Connect Four (teams) ----------
+const four = {
+  id: 'four', name: 'Connect Four', color: '#1f5bd8',
+  blurb: 'Red team against Blue team. Each team votes on its phones for which column to drop in. Four in a row wins.',
+  settings: [],
+  check: () => '',
+  fix(g) { tFix(g); const b = obj(g.b); g.b = Array.from({ length: 7 }, (_, c) => arr(b[c])); },
+  start(H) { H.S.g = { teams: tSplit(H), b: [], turn: 0, scores: {}, msg: 'Red team goes first.' }; this.fix(H.S.g); this.go(H); },
+  go(H) { const g = H.S.g; tVote(H, g.turn, { msg: g.msg }, 30); },
+  win(b, t) {
+    const at = (c, r) => c >= 0 && c < 7 && r >= 0 && r < 6 && b[c][r] === t;
+    for (let c = 0; c < 7; c++) for (let r = 0; r < 6; r++) for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) if ([0, 1, 2, 3].every(i => at(c + dc * i, r + dr * i))) return [0, 1, 2, 3].map(i => `${c + dc * i}_${r + dr * i}`);
+    return null;
+  },
+  cpu(g, t) {
+    const open = [0, 1, 2, 3, 4, 5, 6].filter(c => g.b[c].length < 6), tryc = (c, x) => { const b = g.b.map(a => a.slice()); b[c].push(x); return this.win(b, x); };
+    for (const x of [t, 1 - t]) { const c = open.find(c => tryc(c, x)); if (c != null) return c; }
+    const safe = open.filter(c => { const b = g.b.map(a => a.slice()); b[c].push(t); return ![0, 1, 2, 3, 4, 5, 6].some(d => b[d].length < 6 && (() => { const bb = b.map(a => a.slice()); bb[d].push(1 - t); return this.win(bb, 1 - t); })()); });
+    const pool = safe.length ? safe : open; pool.sort((a, b) => Math.abs(a - 3) - Math.abs(b - 3) + (Math.random() - .5) * 2.2); return pool[0];
+  },
+  next(H) {
+    const g = H.S.g; this.fix(g); if (H.S.phase !== 'vote') return;
+    const t = g.turn, pick = tTally(H, t, m => Number.isInteger(+m) && +m >= 0 && +m < 7 && g.b[+m].length < 6), c = pick ? +pick.m : this.cpu(g, t);
+    g.b[c].push(t); g.last = `${c}_${g.b[c].length - 1}`;
+    const w = this.win(g.b, t), full = g.b.every(a => a.length === 6);
+    g.msg = `${tName(g, t)} dropped in column ${c + 1}${pick && pick.of > 1 ? ` (${pick.votes} of ${pick.of} votes)` : ''}.`;
+    if (w || full) { g.line = w; tScore(H, [0, 1].map(x => w ? (x === t ? 2000 : 300) : 800)); H.finish(); H.S.view.champ = w ? `${tName(g, t)} got four in a row!` : 'The board is full. It’s a tie!'; return; }
+    g.turn = 1 - t; this.go(H);
+  },
+  board(g, { live = false } = {}) {
+    let s = ''; const line = new Set(arr(g.line));
+    for (let r = 5; r >= 0; r--) for (let c = 0; c < 7; c++) { const v = g.b[c][r], k = `${c}_${r}`; s += `<i class="${v == null ? '' : v ? 'b' : 'r'}${k === g.last ? ' last' : ''}${line.has(k) ? ' win' : ''}"></i>`; }
+    const btns = live ? `<div class="fcols">${[0, 1, 2, 3, 4, 5, 6].map(c => `<button type="button" data-fc="${c}"${g.b[c].length >= 6 ? ' disabled' : ''} aria-label="Column ${c + 1}">▼</button>`).join('')}</div>` : '';
+    return `<div class="fboard">${btns}<div class="fgrid">${s}</div></div>`;
+  },
+  tv(S, P) {
+    const g = S.g; this.fix(g); const v = S.view;
+    return `<div class="twrap"><aside class="tside">${kicker('Connect Four')}${tSide(g, P, v.t)}</aside><div class="tmid"><h2 class="tturn" style="--tc:${TEAMS[v.t].c}">${esc(tName(g, v.t))}’s turn</h2>${this.board(g)}<p class="pmsg">${esc(v.msg || '')}</p></div></div>`;
+  },
+  phone(S, me, voted) {
+    const g = S.g; this.fix(g); const { mine, head } = tPhoneHead(g, S, me);
+    if (voted && mine) return wait('Vote in!', 'Waiting for the rest of your team…', 'check');
+    return `<div class="pphone tphone c4phone">${head}${this.board(g, { live: mine })}<p class="psmall">${mine ? 'Tap the arrow over a column. Most votes wins.' : esc(S.view.msg || '')}</p></div>`;
+  },
+  bindPhone({ root, submit }) {
+    const box = root.querySelector('.c4phone'); if (!box) return;
+    box.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b && !b.disabled) submit({ m: +b.dataset.fc, t: Date.now() }); });
+  }
+};
+
+// ---------- Hangman (everyone at once) ----------
+// Each round everyone picks a letter on their phone. The most-picked new letter is tried. Or type the whole word to solve.
+const HW = {
+  animals: ['Animals', 'rabbit turtle monkey zebra tiger horse sheep camel whale shark snake eagle parrot spider beaver donkey otter koala panda moose giraffe elephant kangaroo penguin dolphin octopus squirrel flamingo hedgehog porcupine crocodile chameleon armadillo jellyfish walrus platypus'],
+  food: ['Food', 'pizza bread apple grape lemon cookie pancake banana cheese carrot muffin noodle waffle peach melon bagel spaghetti broccoli pineapple sandwich blueberry strawberry avocado cinnamon zucchini lasagna watermelon marshmallow'],
+  house: ['Around the house', 'table chair pillow window mirror closet basket blanket toaster kettle ladder carpet refrigerator microwave staircase bookshelf thermostat dishwasher chandelier wardrobe vacuum fireplace'],
+  nature: ['Nature and places', 'river beach forest island desert ocean cloud valley garden canyon meadow planet mountain volcano waterfall glacier rainforest lighthouse peninsula hurricane avalanche continent geyser tundra'],
+  sports: ['Sports and games', 'soccer tennis hockey bowling puzzle chess hiking skating archery karate basketball volleyball badminton gymnastics trampoline skateboard checkers dominoes snorkeling marathon'],
+  scripture: ['Scripture people', 'moses david joseph samuel daniel esther nephi lehi ammon mosiah moroni isaiah joshua sariah abraham jeremiah zacharias methuselah melchizedek helaman benjamin teancum abinadi shadrach mormon laman lemuel']
+};
+const hang = {
+  id: 'hang', name: 'Hangman', color: '#6b7280',
+  blurb: 'Everyone guesses at once. Pick a letter on your phone: the most-picked letter is tried. Know the word? Type it to solve for big points.',
+  settings: [{ k: 'cat', label: 'Words', opts: [['mix', 'Mix'], ...Object.entries(HW).map(([k, v]) => [k, v[0]])], def: 'mix' }, { k: 'n', label: 'How many', opts: [[3, '3'], [5, '5'], [8, '8']], def: 5 }],
+  check: () => '',
+  fix(g) { g.words = arr(g.words); g.tried = arr(g.tried); g.scores = obj(g.scores); },
+  start(H, o) {
+    const cats = o.cat && o.cat !== 'mix' ? [o.cat] : Object.keys(HW);
+    const pool = cats.flatMap(k => HW[k][1].split(' ').map(w => ({ w, c: HW[k][0] })));
+    H.S.g = { words: shuffle(pool).slice(0, +o.n || 5), i: 0, tried: [], miss: 0, scores: {} };
+    this.ask(H);
+  },
+  word(g) { return g.words[g.i]; },
+  shown(g) { const w = this.word(g).w; return [...w].map(ch => g.tried.includes(ch) ? ch : '_'); },
+  ask(H) { const g = H.S.g; H.phase('guess', { dur: 20, expect: H.online().map(p => p.uid), view: { n: g.i + 1, of: g.words.length, msg: g.msg || '' } }); },
+  next(H) {
+    const S = H.S, g = S.g; this.fix(g);
+    if (S.phase === 'reveal') { g.i++; g.tried = []; g.miss = 0; g.msg = ''; if (g.i >= g.words.length) return H.finish(); return this.ask(H); }
+    const w = this.word(g).w, votes = {}, first = {}; let solver = null;
+    for (const [u, x0] of Object.entries(obj(H.inputs))) {
+      const x = obj(x0);
+      if (x.solve && norm(x.solve).replace(/\s/g, '') === w && (!solver || x.t < solver.t)) solver = { u, t: x.t };
+      else if (x.solve) g.scores[u] = Math.max(0, (g.scores[u] || 0) - 100);
+      const l = String(x.l || '').toLowerCase(); if (/^[a-z]$/.test(l) && !g.tried.includes(l)) { votes[l] = (votes[l] || 0) + 1; first[l] = Math.min(first[l] || Infinity, x.t || 0); }
+    }
+    if (solver) { g.scores[solver.u] = (g.scores[solver.u] || 0) + 1000 + 100 * this.shown(g).filter(c => c === '_').length; g.tried = [...new Set([...g.tried, ...w])]; return H.phase('reveal', { auto: 6, view: { n: g.i + 1, of: g.words.length, msg: `${nameOf(H.P, solver.u)} solved it!`, ok: 1 } }); }
+    let l = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || first[a] - first[b])[0];
+    if (!l) { const left = [...'etaoinsrhldcumfpgwybvkxjqz'].filter(c => !g.tried.includes(c)); l = left[0]; }
+    g.tried.push(l);
+    const hits = [...w].filter(c => c === l).length;
+    if (hits) { for (const [u, x0] of Object.entries(obj(H.inputs))) if (String(obj(x0).l || '').toLowerCase() === l) g.scores[u] = (g.scores[u] || 0) + 100 * hits; }
+    else g.miss++;
+    g.msg = `${l.toUpperCase()}${votes[l] ? ` got ${votes[l]} vote${votes[l] === 1 ? '' : 's'}` : ' (nobody voted, so the computer picked)'}. ${hits ? `It’s in there ${hits === 1 ? 'once' : hits + ' times'}!` : 'Not in the word.'}`;
+    const done = !this.shown(g).includes('_');
+    if (done || g.miss >= 7) return H.phase('reveal', { auto: 6, view: { n: g.i + 1, of: g.words.length, msg: done ? 'The word is complete!' : 'Out of guesses!', ok: done ? 1 : 0 } });
+    this.ask(H);
+  },
+  gallows(m) {
+    const parts = ['<circle cx="150" cy="70" r="18"/>', '<path d="M150 88v52"/>', '<path d="M150 100l-24 22"/>', '<path d="M150 100l24 22"/>', '<path d="M150 140l-20 30"/>', '<path d="M150 140l20 30"/>', '<path d="M140 66h.1M160 66h.1M142 78q8 -6 16 0"/>'];
+    return `<svg class="hgal" viewBox="0 0 220 210" aria-label="${m} of 7 misses"><path d="M30 196h120M60 196V20h90v32" class="pole"/>${parts.slice(0, m).join('')}</svg>`;
+  },
+  tv(S) {
+    const g = S.g; this.fix(g); const v = S.view, wd = this.word(g), rev = S.phase === 'reveal';
+    const letters = (rev ? [...wd.w] : this.shown(g)).map(c => `<span class="${c === '_' ? 'e' : ''}">${c === '_' ? '' : c.toUpperCase()}</span>`).join('');
+    const wrong = g.tried.filter(c => !wd.w.includes(c)).map(c => c.toUpperCase()).join(' ');
+    return `<div class="hwrap">${kicker(`Hangman · ${wd.c} · word ${v.n} of ${v.of}`)}<div class="hrow">${this.gallows(g.miss)}<div><div class="hword${wd.w.length > 9 ? ' long' : ''}">${letters}</div><p class="hwrong">${wrong ? `Not in it: <b>${wrong}</b>` : 'No misses yet'}</p></div></div><p class="pmsg big">${esc(rev ? `${v.msg} The word was ${wd.w.toUpperCase()}.` : v.msg || 'Everyone: pick a letter on your phone!')}</p></div>`;
+  },
+  phone(S, me, mine) {
+    const g = S.g; this.fix(g); const v = S.view;
+    if (S.phase === 'reveal') return lookTV(v.msg, `The word was ${this.word(g).w.toUpperCase()}.`);
+    if (mine) return wait(mine.solve ? `You guessed “${mine.solve}”` : `You picked ${String(mine.l || '').toUpperCase()}`, 'Waiting for everyone…', 'check');
+    const kb = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map(r => `<div class="hkr">${[...r].map(c => `<button type="button" data-hl="${c}"${g.tried.includes(c) ? ' disabled' : ''}>${c.toUpperCase()}</button>`).join('')}</div>`).join('');
+    return `<div class="pphone hphone"><h2>Pick a letter</h2><p class="hmini">${this.shown(g).map(c => c === '_' ? '_' : c.toUpperCase()).join(' ')}</p><div class="hkb">${kb}</div><form class="hsolve" id="hsolve"><input id="hsv" maxlength="20" autocomplete="off" placeholder="Know it? Type the word"><button class="go" type="submit">Solve</button></form><p class="psmall">A right solve is +1000. A wrong one is −100.</p></div>`;
+  },
+  bindPhone({ root, submit }) {
+    const box = root.querySelector('.hphone'); if (!box) return;
+    box.addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (b && !b.disabled) submit({ l: b.dataset.hl, t: Date.now() }); });
+    const f = box.querySelector('#hsolve'); f.onsubmit = e => { e.preventDefault(); const s = f.querySelector('#hsv').value.trim(); if (s) submit({ solve: s, t: Date.now() }); };
+  }
+};
+
 // ---------- Name That Idea (PsychToons study books) ----------
 // A definition from the study books appears; everyone picks the idea it describes. Wrong choices come from the same chapter.
 const idea = Object.assign(Object.create(trivia), {
@@ -865,5 +1089,5 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps, eights, fish };
-export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps', 'eights', 'fish'];
+export const GAMES = { trivia, idea, fibs, quip, doodle, piles, heaps, eights, fish, dots, four, hang };
+export const ORDER = ['trivia', 'idea', 'fibs', 'quip', 'doodle', 'piles', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];

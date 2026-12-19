@@ -342,3 +342,16 @@ body.phone:has(#jf) .hostlink{display:flex}
 .pcb.fr:disabled{opacity:1}
 .fwho{display:grid;gap:8px}
 .fask{display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-radius:14px;background:#fffdf8;color:#1d2330;font:700 17px var(--fb);text-align:left}.fask span{flex:1}.fask small{opacity:.7;font-size:13px}
+/* team games + hangman on phones */
+.tbadge{justify-self:center;margin:0;padding:4px 14px;border-radius:999px;background:var(--tc);color:#fff;font-weight:800}
+.tphone h2{font-size:22px}
+.dboard{width:100%;height:auto;touch-action:manipulation}
+.dl{cursor:pointer}.dl:active{stroke:rgba(255,210,63,.8)}
+.fboard{display:grid;gap:6px}
+.fcols{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.fcols button{min-height:44px;border:0;border-radius:10px;background:var(--pop,#ffd23f);color:#1d2330;font-size:18px;font-weight:900}.fcols button:disabled{opacity:.25}
+.fgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:6px;border-radius:12px;background:#1f5bd8}
+.fgrid i{aspect-ratio:1;border-radius:50%;background:#0e1640}.fgrid i.r{background:#e2462f}.fgrid i.b{background:#8fd0ff}.fgrid i.last{outline:3px solid #fff;outline-offset:-3px}
+.hmini{margin:0;text-align:center;font:600 26px var(--fd);letter-spacing:.12em}
+.hkb{display:grid;gap:6px}.hkr{display:flex;justify-content:center;gap:4px}
+.hkr button{flex:1;max-width:34px;min-height:46px;border:0;border-radius:8px;background:#fffdf8;color:#1d2330;font:700 18px var(--fb);padding:0}.hkr button:disabled{opacity:.2}
+.hsolve{display:flex;gap:8px}.hsolve input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:0;padding:0 12px;font:600 17px var(--fb)}.hsolve .go{min-height:46px;padding:0 16px}

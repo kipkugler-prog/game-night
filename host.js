@@ -20,6 +20,9 @@ const ICON = {
   quip: '<path d="M3.5 5h11v7.5h-6l-3.5 3v-3H3.5z"/><path d="M17 8.5h3.5v7.5H19v3l-3.5-3h-5v-1.5"/>',
   eights: '<rect x="4" y="3" width="12" height="17" rx="2"/><path d="M8 20.5l9.5 1 1.5-15-3-.3"/><circle cx="10" cy="9" r="2"/><circle cx="10" cy="14" r="2.4"/>',
   fish: '<path d="M3 12c3-5 9-6 13-2l4-3v10l-4-3c-4 4-10 3-13-2z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>',
+  dots: '<circle cx="5" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="19" cy="5" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/><circle cx="19" cy="19" r="1.4" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
+  four: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.8"/><circle cx="16" cy="9" r="1.8"/><circle cx="8" cy="15" r="1.8"/><circle cx="12" cy="15" r="1.8"/><circle cx="16" cy="15" r="1.8"/>',
+  hang: '<path d="M4 21h9M7 21V3h8v3"/><circle cx="15" cy="8.5" r="2.5"/><path d="M15 11v5M15 13l-2.5 2M15 13l2.5 2"/>',
   heaps: '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20M12 9v12M12 9c-3-5-7-4-6-1s6 1 6 1c3-5 7-4 6-1s-6 1-6 1"/>',
   piles: '<rect x="3" y="3" width="7.5" height="10" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="10" rx="1.4"/><rect x="3" y="15" width="7.5" height="6" rx="1.4"/><rect x="13.5" y="15" width="7.5" height="6" rx="1.4"/><path d="M6.8 6.5v3M17.2 6.5v3"/>'
 };
@@ -32,7 +35,10 @@ const CARD = {
   piles: { tag: 'Take over the castle', need: 'Take turns' },
   heaps: { tag: 'A Christmas race, no turns', need: 'All at once' },
   eights: { tag: 'Match the suit or number. 8s are wild', need: 'Take turns' },
-  fish: { tag: 'Got any 7s? Collect books of four', need: 'Take turns' }
+  fish: { tag: 'Got any 7s? Collect books of four', need: 'Take turns' },
+  dots: { tag: 'Red team vs Blue team. Close the boxes', need: '2 teams' },
+  four: { tag: 'Red team vs Blue team. Four in a row', need: '2 teams' },
+  hang: { tag: 'Everyone guesses letters at once', need: 'All play' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
