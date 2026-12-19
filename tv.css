@@ -557,3 +557,4 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .pgbtn{transition:background .2s,transform .15s}.pgbtn:hover{transform:scale(1.08)}
 @media (prefers-reduced-motion:reduce){.tv .gcard.enter{animation:none}.tv .gcard header::after{display:none}}
 .tv .gcard .tag{line-height:1.32;margin:0;padding-bottom:.08em;flex:none}
+.tv .gcard{gap:.48em}.tv .cards{gap:1.8vh 1.1vw}
