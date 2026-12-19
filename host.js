@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219c';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219c';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219c';
+import { connect } from './net.js?v=20261219d';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219d';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219d';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';

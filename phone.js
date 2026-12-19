@@ -1,7 +1,7 @@
 // Phone / player screen: join with a room code, then answer, draw and vote.
-import { connect } from './net.js?v=20261219c';
-import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261219c';
-import { GAMES, TROPHY } from './games.js?v=20261219c';
+import { connect } from './net.js?v=20261219d';
+import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261219d';
+import { GAMES, TROPHY } from './games.js?v=20261219d';
 
 const KEY = 'gn-join';
 let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';
@@ -137,6 +137,11 @@ function finalView() {
 
 function render() {
   if (!S || !code) return;
+  // the TV started a game this phone doesn't have yet (the site was updated): reload once to get it
+  if (S.game && S.game !== 'lobby' && !GAMES[S.game]) {
+    const k = 'gn-reload-' + S.game;
+    if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); const u = new URL(location.href); u.searchParams.set('c', code); u.searchParams.set('r', Date.now()); location.replace(u.toString()); return; }
+  }
   const lg = GAMES[S.game], sig = `${S.key}|${S.phase}|${mine ? 1 : 0}${lg && lg.live && S.phase !== 'final' ? '|' + (S.seq || 0) : ''}`;
   if (sig === shown) { renderTop(); return; }
   const base = sig.split('|').slice(0, 2).join('|'), again = base === shownBase; shownBase = base;
