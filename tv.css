@@ -558,3 +558,15 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 @media (prefers-reduced-motion:reduce){.tv .gcard.enter{animation:none}.tv .gcard header::after{display:none}}
 .tv .gcard .tag{line-height:1.32;margin:0;padding-bottom:.08em;flex:none}
 .tv .gcard{gap:.48em}.tv .cards{gap:1.8vh 1.1vw}
+/* Game Night Cup in the lobby: TV-sized names and points */
+.tv #cupbox{font-size:clamp(15px,1.15vw,34px);padding:1.4vh 1vw 1.5vh}
+.tv #cupbox .rank h2{font-size:1.25em}
+.tv #cupbox .rank li{font-size:1em;padding:.3em .8em .3em .3em}
+.tv #cupbox .rank b{font-size:1.15em}
+.tv #cupbox .rank .av{font-size:.8em}
+.tv #resetcup{font-size:.6em}
+/* the Cup lives in the left panel now, under the players */
+.tv #cupbox{margin-top:1.5vh;font-size:clamp(15px,1.05vw,32px)}
+.tv #cupbox .rank ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tv .lplayers{flex:0 0 auto;min-height:auto}.tv .joinpanel #cupbox{flex:0 1 auto;min-height:0;overflow:hidden}
+.lobby.hascup .tonight{display:none}

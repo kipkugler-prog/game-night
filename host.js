@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219i';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219i';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219i';
+import { connect } from './net.js?v=20261219k';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219k';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219k';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -232,12 +232,12 @@ function renderLobby() {
         <div id="qr" class="qr" aria-label="QR code to join"></div>
       </div>
       <div id="lplayers" class="lplayers"></div>
+      <div id="cupbox"></div>
       <div class="tonight" aria-label="Tonight’s topics"><h3>Tonight’s topics</h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
     </section>
     <section class="menu" aria-label="Games">
       <div class="menutop"><h2 class="menuhead">Pick a game</h2><div class="mtabs" id="mtabs" role="tablist">${MENU.map((m, i) => `<button type="button" role="tab" class="mtab" data-pg="${i}" style="--mc:${m.c}">${esc(m.name)}<small>${m.ids.length}</small></button>`).join('')}</div><div class="pager"><button type="button" class="pgbtn" data-step="-1" aria-label="Previous games">‹</button><button type="button" class="pgbtn" data-step="1" aria-label="More games">›</button></div></div>
       <div id="cards" class="cards"></div>
-      <div id="cupbox"></div>
     </section>
     <footer class="lobbyfoot"><div id="cstatus" class="cstatus"></div></footer>
   </div>`;
@@ -304,7 +304,7 @@ function renderLobbyParts() {
     $('.why', card).textContent = why; $('[data-play]', card).disabled = !!why; card.classList.toggle('blocked', !!own);
   }
   const hasCup = Object.keys(S.cup).length;
-  $('#cupbox').innerHTML = hasCup ? `${rankTV(S.cup, P, 'Game Night Cup', 8)}<button class="link" id="resetcup">${armed === 'cup' ? 'Tap again to reset the Game Night Cup' : 'Reset the Game Night Cup'}</button>` : '';
+  $('#cupbox').innerHTML = hasCup ? `${rankTV(S.cup, P, 'Game Night Cup', 6)}<button class="link" id="resetcup">${armed === 'cup' ? 'Tap again to reset the Game Night Cup' : 'Reset the Game Night Cup'}</button>` : '';
   $('.lobby').classList.toggle('hascup', !!hasCup);
   const rc = $('#resetcup'); if (rc) rc.onclick = () => { if (armed === 'cup') { armed = ''; S.cup = {}; commit(); } else { armed = 'cup'; renderLobbyParts(); setTimeout(() => { if (armed === 'cup') { armed = ''; renderLobbyParts(); } }, 3000); } };
   fitPlayers();
