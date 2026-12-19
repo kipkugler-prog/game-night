@@ -1,7 +1,7 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219h';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219h';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219h';
+import { connect } from './net.js?v=20261219i';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219i';
+import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219i';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -244,7 +244,7 @@ function renderLobby() {
   try { if (window.QRCode) new QRCode($('#qr'), { text: joinURL() + '?c=' + code, width: 220, height: 220, colorDark: '#1d2a24', colorLight: '#ffffff' }); else $('#qr').hidden = true; } catch (e) { $('#qr').hidden = true; }
   $('#cards').innerHTML = ORDER.map(id => {
     const g = GAMES[id], c = CARD[id] || { tag: '', need: '' }, pg = Math.max(0, MENU.findIndex(m => m.ids.includes(id)));
-    return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="gart" aria-hidden="true">${svgIcon(id)}</div><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
+    return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3><span class="gwm" aria-hidden="true">${svgIcon(id)}</span></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><button class="go" data-play="${id}">Play</button></article>`;
   }).join('');
   $('#cards').onclick = e => {
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
@@ -270,7 +270,12 @@ const MENU = [
 let menuPage = 0;
 function showPage(i) {
   menuPage = (i + MENU.length) % MENU.length;
-  for (const c of $$('.gcard[data-page]')) c.hidden = +c.dataset.page !== menuPage;
+  let k = 0;
+  for (const c of $$('.gcard[data-page]')) {
+    c.hidden = +c.dataset.page !== menuPage;
+    c.classList.remove('enter');
+    if (!c.hidden) { c.style.setProperty('--i', k++); void c.offsetWidth; c.classList.add('enter'); }
+  }
   for (const b of $$('.mtab')) { const on = +b.dataset.pg === menuPage; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
 }
 document.addEventListener('keydown', e => {
