@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spades</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Spades: you and a computer partner against two computers. Bid, follow suit, spades are trumps. */
+.sp{display:grid;gap:clamp(8px,1.8vw,14px)}
+.sp .seat{display:grid;justify-items:center;gap:2px;padding:5px 8px 7px;border-radius:12px;border:2px solid transparent;--cw:clamp(18px,4.6vw,30px)}
+.sp .seat.on{border-color:#ffd23f;background:rgba(255,210,63,.12)}
+.sp .seat b{font:400 20px/1 'Patrick Hand',cursive;color:#fff}
+.sp .seat.team b{color:#ffe58a}
+.sp .seat .fan{padding-top:2px;--ov:-.72}
+.sp .bd{display:inline-flex;gap:6px;font:800 13px Nunito,sans-serif;color:#d6f5e0}
+.sp .bd span{background:rgba(0,0,0,.22);border-radius:8px;padding:2px 7px}
+.sp .bd span.made{background:#1d7a46;color:#fff}
+.sp .bd span.nil{background:#7a3db8;color:#fff}
+.sp .row3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+.sp .row3 .seat{justify-self:center}
+.sp .trick{display:grid;grid-template-columns:repeat(3,var(--cw));grid-template-rows:repeat(3,calc(var(--cw) * .95));gap:4px;place-items:center;--cw:clamp(44px,11vw,66px)}
+.sp .trick .t0{grid-area:3/2}.sp .trick .t1{grid-area:2/1}.sp .trick .t2{grid-area:1/2}.sp .trick .t3{grid-area:2/3}
+.sp .trick .cd.win{box-shadow:0 0 0 3px #ffd23f,0 6px 16px -4px rgba(0,0,0,.6)}
+.sp .trick .mid{grid-area:2/2;display:grid;place-items:center;text-align:center;font:800 12px/1.2 Nunito,sans-serif;color:#d6f5e0}
+.sp .trick .mid svg{width:30px;height:30px;opacity:.55}
+.sp .me{border-radius:12px;padding:6px 4px 8px;border:2px solid transparent}
+.sp .me.on{border-color:#ffd23f;background:rgba(255,210,63,.1)}
+.sp .me .fan{flex-wrap:wrap;row-gap:10px;--ov:-.42}
+.sp .me .lab{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px;flex-wrap:wrap}
+.sp .me .lab b{font:400 22px/1 'Patrick Hand',cursive;color:#ffe58a}
+.sp .bidbox{background:#fffdf8;color:#1d2330;border-radius:16px;padding:12px 14px;display:grid;gap:8px;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.sp .bidbox h2{font:400 26px/1.1 'Patrick Hand',cursive;margin:0}
+.sp .bidbox p{margin:0;font:600 15px/1.4 Nunito,sans-serif;color:#3a4458}
+.sp .bids{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.sp .bids button{min-height:44px;border:2px solid #d5dce7;border-radius:10px;background:#fff;font:800 18px Nunito,sans-serif;color:#1d2330;cursor:pointer}
+.sp .bids button.nil{grid-column:span 2;background:#f1e8fb;border-color:#b58ae0;color:#5a2a92}
+.sp .bids button.tip{border-color:#1d7a46;background:#e6f6ec}
+.sp .bids button:hover,.sp .bids button:focus-visible{border-color:#1f5bd8}
+.sp .sum{position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:rgba(10,40,24,.62);border-radius:14px;padding:10px}
+.sp .sum>div{background:#fffdf8;color:#1d2330;border-radius:16px;padding:16px;width:min(96%,420px);display:grid;gap:10px}
+.sp .sum h2{font:400 30px/1.1 'Patrick Hand',cursive;margin:0;text-align:center}
+.sp .sum table{width:100%;border-collapse:collapse;font:700 15px Nunito,sans-serif}
+.sp .sum th,.sp .sum td{padding:6px 4px;text-align:center;border-bottom:1px solid #e3e8ef}
+.sp .sum th:first-child,.sp .sum td:first-child{text-align:left}
+.sp .sum td.pos{color:#1d7a46}.sp .sum td.neg{color:#c0392b}
+.sp .sum ul{margin:0;padding-left:18px;font:600 14px/1.45 Nunito,sans-serif;color:#3a4458}
+.sp .gobtn{justify-self:center;font:800 17px Nunito,sans-serif;background:#ffd23f;color:#1d2330;border:0;border-radius:12px;padding:11px 26px;cursor:pointer;box-shadow:0 4px 0 #c99a00}
+.stat .us b{color:#1d7a46}
+@media(max-width:560px){.sp .me .fan{--ov:-.6;flex-wrap:nowrap}}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Spades', mainWidth: '700px' });
+const { $, store, seg, onSeg, press, help, esc } = Q;
+const K = 'closet-spades';
+let saved = store.get(K, {});
+let lvl = ['easy', 'med', 'hard'].includes(saved.lvl) ? saved.lvl : 'med';
+let myName = saved.name || 'You';
+let wins = saved.wins || {};
+const CPU = ['Captain Cog', 'Bolt', 'Robo Rita']; // seats 1 (left), 2 (partner, across), 3 (right)
+const SUITW = ['Spades', 'Hearts', 'Diamonds', 'Clubs'];
+const RULES = {
+  classic: { to: 500, nil: true, bags: true, name: 'Classic' },
+  quick: { to: 250, nil: true, bags: false, name: 'Quick' },
+  mirror: { to: 300, nil: true, bags: true, name: 'Mirror' }
+};
+let VER = window.ClosetVersions ? ClosetVersions.get('spades') : 'classic';
+if (!RULES[VER]) VER = 'classic';
+let G = null, T = null;
+
+$('top').innerHTML = `<div class="stat"><div class="us"><small>Your team</small><b id="s0">0</b></div><div><small>Computers</small><b id="s1">0</b></div><div><small>Games won</small><b id="w0">0 to 0</b></div></div>`;
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Computer</span>${seg('lvl', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], lvl)}</div>
+  <label><span class="lbl">Your name</span><input id="nm" maxlength="14" autocomplete="off"></label>
+  <button class="linkbtn" id="reset" type="button">Reset games won</button>
+  ${help(['You and Bolt (across from you) are a team against Captain Cog and Robo Rita.', 'Everyone gets 13 cards. Each player bids how many tricks they think they can take. Your bid plus your partner\'s bid is your team\'s goal.', 'The first player plays any card. Everyone else must play the same suit if they have it.', 'The highest card of the suit led wins the trick, unless someone played a spade. Spades beat every other suit!', 'You can\'t lead a spade until a spade has been played (unless spades are all you have).', 'Make your goal: 10 points for each trick you bid, plus 1 point for each extra trick (a "bag"). Miss it: lose 10 points for each trick you bid.', 'Nil means you bid zero. Take no tricks and your team gets 100 points. Take one and you lose 100.', 'Every 10 bags costs your team 100 points, so don\'t take too many extra tricks!'])}`;
+$('nm').value = myName === 'You' ? '' : myName;
+CK.teach({ key: 'spades', title: 'Spades', steps: [
+  { t: 'You have a partner', p: 'Four players, two teams. You and <b>Bolt</b> (sitting across from you) play together against the two computers on the sides. Everyone gets 13 cards.' },
+  { t: 'Take tricks', show: ['9H', '→', 'QH', '→', 'KH*', '→', '4H'], p: 'One player plays a card, then everyone else plays one. That\'s a <b>trick</b>. The highest card wins the trick. Aces are the highest.' },
+  { t: 'Follow the suit', show: ['9H', '→', 'KH*', 'X', '3C'], p: 'If someone leads hearts and you have a heart, you <b>must</b> play a heart. Cards you are allowed to play glow green.' },
+  { t: 'Spades are the boss', show: ['AH', '→', '2S*', '✓'], p: 'Out of the suit that was led? You can play a spade, and even a tiny spade beats every other suit! Highest spade wins.' },
+  { t: 'No leading spades too soon', show: ['back', '→', '5S', 'X'], p: 'You can\'t start a trick with a spade until somebody has played one. (If spades are all you have left, go ahead.)' },
+  { t: 'Bid your tricks', show: ['AH*', 'KS*', 'QS*', '7D', '2C'], p: 'Before you play, guess how many tricks you\'ll win. Aces, Kings and big spades usually win. Your bid plus Bolt\'s bid is your team\'s goal. We\'ll give you a tip when you bid.' },
+  { t: 'Scoring', p: 'Make your goal: <b>10 points</b> for each trick you bid, plus 1 for each extra (a "bag"). Miss it: <b>lose 10</b> for each trick you bid. Every 10 bags costs 100 points!' },
+  { t: 'Nil: the big gamble', p: 'Bid <b>Nil</b> (zero) if you think you can lose every single trick. Do it and your team gets <b>100 points</b>. Win even one and you lose 100.' },
+  { t: 'Ready?', p: 'The first team to the target score wins (500 in Classic). Try <b>Easy</b> first, and open this lesson again any time with the Teach me button.' }
+] });
+
+const save = () => store.set(K, { lvl, name: myName, wins });
+const R = () => RULES[G ? G.ver : VER];
+const nameOf = p => p === 0 ? (myName || 'You') : CPU[p - 1];
+const val = c => c.r === 1 ? 14 : c.r;
+const ORD = [0, 1, 3, 2]; // spades, hearts, clubs, diamonds: colors take turns
+const sortHand = h => h.sort((a, b) => ORD.indexOf(a.s) - ORD.indexOf(b.s) || val(b) - val(a));
+const say = m => { $('status').textContent = m; };
+const cid = c => c.r + '' + c.s;
+
+/* ---------- the rules ---------- */
+function legal(p, c) {
+  const h = G.hands[p];
+  if (!G.trick.length) return !(c.s === 0 && !G.broken && h.some(x => x.s !== 0));
+  const L = G.trick[0].c.s;
+  return h.some(x => x.s === L) ? c.s === L : true;
+}
+const beats = (c, cur) => (c.s === cur.s && val(c) > val(cur)) || (c.s === 0 && cur.s !== 0);
+function winnerOf(tr) { let b = tr[0]; for (const t of tr) if (beats(t.c, b.c)) b = t; return b; }
+
+/* ---------- a new game, a new hand ---------- */
+function newGame() {
+  clearTimeout(T);
+  G = { ver: VER, score: [0, 0], bags: [0, 0], dealer: Math.floor(Math.random() * 4), handNo: 0, over: false, log: [] };
+  $('over').hidden = true;
+  deal();
+}
+function deal() {
+  clearTimeout(T);
+  const d = CK.shuffle(CK.deck());
+  G.hands = [0, 1, 2, 3].map(i => sortHand(d.slice(i * 13, i * 13 + 13)));
+  G.dealer = (G.dealer + 1) % 4; G.handNo++;
+  G.bids = [null, null, null, null]; G.won = [0, 0, 0, 0];
+  G.trick = []; G.last = null; G.broken = false; G.seen = new Set();
+  G.phase = 'bid'; G.turn = (G.dealer + 1) % 4; G.sum = null;
+  say(`Hand ${G.handNo}. ${G.turn === 0 ? 'You bid first.' : nameOf(G.turn) + ' bids first.'}`);
+  draw(); next();
+}
+
+/* ---------- how the computers think ---------- */
+function guess(h) {
+  let t = 0;
+  const by = [0, 1, 2, 3].map(s => h.filter(c => c.s === s).sort((a, b) => val(b) - val(a)));
+  const sp = by[0].length;
+  for (let s = 1; s < 4; s++) {
+    const cs = by[s], n = cs.length, has = r => cs.some(c => val(c) === r);
+    if (has(14)) t += n <= 6 ? 1 : .7;
+    if (has(13) && n >= 2) t += has(14) ? .9 : .6;
+    if (has(12) && n >= 3 && has(13)) t += .3;
+    if (sp >= 3 && n === 0) t += .8; else if (sp >= 3 && n === 1) t += .4;
+  }
+  const S = by[0], hs = r => S.some(c => val(c) === r);
+  if (hs(14)) t += 1;
+  if (hs(13)) t += sp >= 2 ? 1 : .4;
+  if (hs(12)) t += sp >= 3 ? .8 : .3;
+  if (hs(11) && sp >= 4) t += .5;
+  t += Math.max(0, sp - 4) * .85;
+  return t;
+}
+function cpuBid(p) {
+  const h = G.hands[p];
+  if (G.ver === 'mirror') return h.filter(c => c.s === 0).length;
+  const t = guess(h);
+  const highSp = h.some(c => c.s === 0 && val(c) >= 10), sp = h.filter(c => c.s === 0).length;
+  const partner = G.bids[(p + 2) % 4];
+  if (R().nil && lvl !== 'easy' && t < 1.1 && !highSp && sp <= 3 && partner !== 0 && !h.some(c => val(c) >= 13)) return 0;
+  let b = Math.round(t);
+  if (lvl === 'easy') b += Math.floor(Math.random() * 3) - 1;
+  return Math.max(1, Math.min(13, b));
+}
+function tipBid() {
+  if (G.ver === 'mirror') return G.hands[0].filter(c => c.s === 0).length;
+  return Math.max(1, Math.min(13, Math.round(guess(G.hands[0]))));
+}
+function isTop(p, c) {
+  for (let v = val(c) + 1; v <= 14; v++) {
+    const r = v === 14 ? 1 : v, id = r + '' + c.s;
+    if (!G.seen.has(id) && !G.hands[p].some(x => cid(x) === id)) return false;
+  }
+  return true;
+}
+const low = cs => cs.slice().sort((a, b) => (a.s === 0) - (b.s === 0) || val(a) - val(b))[0];
+const high = cs => cs.slice().sort((a, b) => val(b) - val(a))[0];
+function teamNeed(p) {
+  const seats = [p % 2, p % 2 + 2].filter(s => G.bids[s] !== 0);
+  const goal = seats.reduce((a, s) => a + G.bids[s], 0), got = seats.reduce((a, s) => a + G.won[s], 0);
+  return got < goal;
+}
+function cpuCard(p) {
+  const h = G.hands[p], ok = h.filter(c => legal(p, c));
+  if (ok.length === 1) return ok[0];
+  if (lvl === 'easy' && Math.random() < .7) return ok[Math.floor(Math.random() * ok.length)];
+  const partner = (p + 2) % 4, nil = G.bids[p] === 0, pNil = G.bids[partner] === 0;
+  let need = teamNeed(p) || (pNil && G.won[partner] === 0);
+  if (lvl !== 'hard' && !nil) need = need || Math.random() < .3;
+  if (!G.trick.length) {
+    if (nil) return low(ok);
+    if (need) {
+      const tops = ok.filter(c => c.s !== 0 && isTop(p, c));
+      if (tops.length) return high(tops);
+      const st = ok.filter(c => c.s === 0 && isTop(p, c));
+      if (st.length && G.broken) return st[0];
+    }
+    const side = ok.filter(c => c.s !== 0);
+    if (side.length) {
+      const cnt = [0, 0, 0, 0]; side.forEach(c => cnt[c.s]++);
+      const long = side.filter(c => cnt[c.s] === Math.max(...cnt));
+      return long.sort((a, b) => val(a) - val(b))[0];
+    }
+    return low(ok);
+  }
+  const cur = winnerOf(G.trick), last = G.trick.length === 3;
+  const winners = ok.filter(c => beats(c, cur.c)), losers = ok.filter(c => !beats(c, cur.c));
+  if (nil) return losers.length ? high(losers) : high(ok);
+  const partnerWins = cur.p === partner && G.bids[partner] !== 0 && (last || isTop(p, cur.c) || (cur.c.s === 0 && G.trick[0].c.s !== 0));
+  if (partnerWins || !need || !winners.length) {
+    if (!need && losers.length && lvl === 'hard') return high(losers.filter(c => c.s !== 0).length ? losers.filter(c => c.s !== 0) : losers);
+    return low(losers.length ? losers : ok);
+  }
+  const lead = G.trick[0].c.s;
+  const follow = winners.filter(c => c.s === lead);
+  if (follow.length) {
+    if (last) return follow.sort((a, b) => val(a) - val(b))[0];
+    const safe = follow.filter(c => isTop(p, c));
+    return safe.length ? safe.sort((a, b) => val(a) - val(b))[0] : high(follow);
+  }
+  return winners.sort((a, b) => val(a) - val(b))[0];
+}
+
+/* ---------- turns ---------- */
+function placeBid(p, b) {
+  G.bids[p] = b;
+  say(`${nameOf(p)} ${p === 0 ? 'bid' : 'bids'} ${b === 0 ? 'Nil!' : b}.`);
+  G.turn = (p + 1) % 4;
+  if (G.bids.every(x => x !== null)) {
+    G.phase = 'play'; G.turn = (G.dealer + 1) % 4;
+    const us = goalOf(0), them = goalOf(1);
+    say(`Your team needs ${us} trick${us === 1 ? '' : 's'}, the computers need ${them}. ${G.turn === 0 ? 'You lead first.' : nameOf(G.turn) + ' leads first.'}`);
+  }
+  draw(); T = setTimeout(next, p === 0 ? 300 : 650);
+}
+const goalOf = t => [t, t + 2].filter(s => G.bids[s] !== 0).reduce((a, s) => a + G.bids[s], 0);
+const gotOf = t => [t, t + 2].filter(s => G.bids[s] !== 0).reduce((a, s) => a + G.won[s], 0);
+
+function playCard(p, c) {
+  const h = G.hands[p], i = h.findIndex(x => cid(x) === cid(c));
+  h.splice(i, 1);
+  if (c.s === 0 && !G.broken) { G.broken = true; if (G.trick.length) say(`${nameOf(p)} played a spade. Spades are broken!`); }
+  G.trick.push({ p, c }); G.seen.add(cid(c));
+  if (G.trick.length < 4) { G.turn = (p + 1) % 4; draw(); T = setTimeout(next, p === 0 ? 250 : 0); return; }
+  const w = winnerOf(G.trick).p;
+  G.turn = -1; G.winSeat = w; draw();
+  say(`${w === 0 ? 'You win' : nameOf(w) + ' wins'} the trick${w === 2 ? ' for your team' : ''}!`);
+  T = setTimeout(() => {
+    G.won[w]++; G.last = G.trick; G.trick = []; G.winSeat = null; G.turn = w;
+    if (!G.hands[0].length) endHand(); else { draw(); next(); }
+  }, 1300);
+}
+
+function next() {
+  clearTimeout(T);
+  draw();
+  if (G.over || G.sum || G.turn < 0) return;
+  const p = G.turn;
+  if (G.phase === 'bid') {
+    if (p === 0) { if (G.ver === 'mirror') { const n = tipBid(); T = setTimeout(() => placeBid(0, n), 700); say(`Mirror Spades: you have ${n} spade${n === 1 ? '' : 's'}, so you bid ${n === 0 ? 'Nil' : n}.`); } return; }
+    T = setTimeout(() => placeBid(p, cpuBid(p)), 750);
+    return;
+  }
+  if (p === 0) return;
+  T = setTimeout(() => playCard(p, cpuCard(p)), 750);
+}
+
+/* ---------- scoring ---------- */
+function endHand() {
+  const rows = [0, 1].map(t => {
+    const seats = [t, t + 2], goal = goalOf(t), got = gotOf(t);
+    let pts = 0, bags = 0; const notes = [];
+    if (seats.some(s => G.bids[s] !== 0)) {
+      if (got >= goal) { pts += goal * 10 + (got - goal); bags += got - goal; notes.push(`made ${goal}${got > goal ? ` with ${got - goal} extra` : ''}`); }
+      else { pts -= goal * 10; notes.push(`missed ${goal} (took ${got})`); }
+    }
+    seats.filter(s => G.bids[s] === 0).forEach(s => {
+      if (G.won[s] === 0) { pts += 100; notes.push(`${nameOf(s)} made Nil +100`); }
+      else { pts -= 100; bags += G.won[s]; notes.push(`${nameOf(s)} broke Nil −100`); }
+    });
+    G.bags[t] += bags;
+    let pen = 0;
+    if (R().bags) while (G.bags[t] >= 10) { G.bags[t] -= 10; pen += 100; }
+    if (pen) { pts -= pen; notes.push(`10 bags! −${pen}`); }
+    G.score[t] += pts;
+    return { t, goal, got: seats.reduce((a, s) => a + G.won[s], 0), pts, bags: G.bags[t], notes };
+  });
+  G.sum = rows;
+  say(`Hand ${G.handNo} is over.`);
+  const [a, b] = G.score, to = R().to;
+  if ((a >= to || b >= to || a <= -200 || b <= -200) && a !== b) {
+    G.over = true;
+    const usWin = a > b;
+    wins[G.ver] = wins[G.ver] || [0, 0]; wins[G.ver][usWin ? 0 : 1]++; save();
+  }
+  draw();
+}
+function finish() {
+  const usWin = G.score[0] > G.score[1];
+  $('wt').textContent = usWin ? 'Your team wins!' : 'The computers win';
+  $('wt').style.color = usWin ? '#1d7a46' : '';
+  $('ws').textContent = `Final score: your team ${G.score[0]}, computers ${G.score[1]}.`;
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+/* ---------- drawing ---------- */
+const spadeSVG = `<svg viewBox="0 0 100 100" aria-hidden="true">${CK.suit(0, 50, 50, 84).replace(/fill="#1d2330"/, 'fill="#d6f5e0"')}</svg>`;
+function badge(p) {
+  const b = G.bids[p];
+  if (b === null) return `<span>${G.phase === 'bid' && G.turn === p ? (p ? 'Thinking…' : 'Your bid') : 'Bid ?'}</span>`;
+  return `<span class="${b === 0 ? 'nil' : ''}">${b === 0 ? 'Nil' : 'Bid ' + b}</span><span class="${b && G.won[p] >= b ? 'made' : ''}">Won ${G.won[p]}</span>`;
+}
+function seatHTML(p) {
+  return `<div class="seat${p === 2 ? ' team' : ''}${G.turn === p && !G.over && !G.sum ? ' on' : ''}" data-p="${p}"><b>${CPU[p - 1]}${p === 2 ? ' 🤝' : ''}</b><div class="fan">${G.hands[p].map(() => CK.html(null)).join('')}</div><div class="bd">${badge(p)}</div></div>`;
+}
+function draw() {
+  if (!G) return;
+  const myTurn = G.turn === 0 && !G.over && !G.sum;
+  const showTrick = G.trick.length ? G.trick : [];
+  const winP = G.winSeat;
+  const trickHTML = `<div class="trick">${showTrick.map(t => `<div class="t${t.p}">${CK.html(t.c, { cls: 'pop' + (t.p === winP ? ' win' : '') })}</div>`).join('')}<div class="mid">${G.trick.length ? '' : spadeSVG + `<span>${G.broken ? 'Spades broken' : 'Spades not broken'}</span>`}</div></div>`;
+  let bidBox = '';
+  if (G.phase === 'bid' && myTurn && G.ver !== 'mirror') {
+    const tip = tipBid(), pb = G.bids[2];
+    bidBox = `<div class="bidbox"><h2>How many tricks will you take?</h2><p>${pb === null ? 'Your partner hasn\'t bid yet.' : `Your partner Bolt bid ${pb === 0 ? 'Nil' : pb}.`} Tip: count your Aces, Kings and big spades. For this hand we'd guess <b>${tip}</b>.</p>
+      <div class="bids">${R().nil ? '<button type="button" class="nil" data-b="0">Nil</button>' : ''}${Array.from({ length: 13 }, (_, i) => `<button type="button" data-b="${i + 1}"${i + 1 === tip ? ' class="tip"' : ''}>${i + 1}</button>`).join('')}</div></div>`;
+  }
+  const status = G.phase === 'bid' ? (myTurn ? 'Your turn to bid' : `${nameOf(G.turn)} is bidding`) : myTurn ? (G.trick.length ? `Play a ${SUITW[G.trick[0].c.s].toLowerCase().replace(/s$/, '')}${G.hands[0].some(c => c.s === G.trick[0].c.s) ? '' : ' (you have none, play anything)'}` : 'Your lead: play any card') : G.turn >= 0 && !G.sum ? `${nameOf(G.turn)}'s turn` : '';
+  let sum = '';
+  if (G.sum) {
+    const [u, t] = G.sum, cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+    sum = `<div class="sum"><div><h2>${G.over ? (G.score[0] > G.score[1] ? 'Your team wins!' : 'The computers win') : `Hand ${G.handNo} done`}</h2>
+      <table><tr><th></th><th>Goal</th><th>Took</th><th>Points</th><th>Bags</th><th>Score</th></tr>
+      <tr><td>Your team</td><td>${u.goal}</td><td>${u.got}</td><td class="${cls(u.pts)}">${u.pts > 0 ? '+' : ''}${u.pts}</td><td>${R().bags ? u.bags : '–'}</td><td><b>${G.score[0]}</b></td></tr>
+      <tr><td>Computers</td><td>${t.goal}</td><td>${t.got}</td><td class="${cls(t.pts)}">${t.pts > 0 ? '+' : ''}${t.pts}</td><td>${R().bags ? t.bags : '–'}</td><td><b>${G.score[1]}</b></td></tr></table>
+      <ul><li>Your team ${u.notes.join(', ') || 'bid nothing'}.</li><li>Computers ${t.notes.join(', ') || 'bid nothing'}.</li><li>First team to ${R().to} wins.</li></ul>
+      <button class="gobtn" id="nexth" type="button">${G.over ? 'See the result' : 'Next hand'}</button></div></div>`;
+  }
+  $('board').innerHTML = `<div class="felt sp">
+    <div style="display:flex;justify-content:center">${seatHTML(2)}</div>
+    <div class="row3">${seatHTML(1)}${trickHTML}${seatHTML(3)}</div>
+    <div class="me${myTurn ? ' on' : ''}"><div class="lab"><b>${esc(myName || 'You')} 🤝</b><div class="bd">${badge(0)}</div><span class="tag">${status}</span></div>
+      <div class="fan">${G.hands[0].map((c, i) => CK.html(c, { btn: true, cls: myTurn && G.phase === 'play' && legal(0, c) ? 'ok' : '', attrs: ` data-i="${i}"${myTurn && G.phase === 'play' ? '' : ' disabled'}` })).join('')}</div></div>
+    ${bidBox}
+    ${sum}
+  </div>`;
+  $('s0').textContent = G.score[0]; $('s1').textContent = G.score[1];
+  const w = wins[G.ver] || [0, 0]; $('w0').textContent = `${w[0]} to ${w[1]}`;
+  const nb = $('nexth'); if (nb) nb.focus({ preventScroll: true });
+}
+
+$('board').addEventListener('click', e => {
+  if (!G) return;
+  if (e.target.closest('#nexth')) { if (G.over) { G.sum = null; draw(); finish(); } else deal(); return; }
+  if (G.over || G.sum || G.turn !== 0) return;
+  const bb = e.target.closest('[data-b]');
+  if (bb && G.phase === 'bid') { placeBid(0, +bb.dataset.b); return; }
+  const b = e.target.closest('.me [data-i]'); if (!b || G.phase !== 'play') return;
+  const c = G.hands[0][+b.dataset.i];
+  if (!legal(0, c)) {
+    b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
+    say(G.trick.length ? `You have to follow suit: play a ${SUITW[G.trick[0].c.s].toLowerCase().replace(/s$/, '')}.` : 'Spades aren\'t broken yet. Lead a different suit.');
+    return;
+  }
+  playCard(0, c);
+});
+if (window.ClosetVersions) ClosetVersions.mount({ game: 'spades', onPick: id => { VER = RULES[id] ? id : 'classic'; newGame(); } });
+$('new').addEventListener('click', newGame);
+$('again').addEventListener('click', newGame);
+$('reset').addEventListener('click', () => { wins = {}; save(); draw(); });
+$('nm').addEventListener('input', e => { myName = e.target.value.trim() || 'You'; save(); if (G) draw(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); });
+
+newGame();
+window.__sp = { get G() { return G; }, playCard, legal, cpuCard, placeBid, endHand, next };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

@@ -180,6 +180,9 @@ const GAMES = [
   {id:'hand-and-foot', band:'#5e3489', shelf:'cards', name:'Hand and Foot', font:"'Baloo 2'", ink:'#fff',
    line:'Play your hand, then your foot! Lay down piles of the same card, build books of seven, and use wild 2s and Jokers.',
    chips:['vs 1 to 3 computers','Easy, Medium, Hard','1 or 4 rounds'], who:['solo']},
+  {id:'spades', band:'#1b2433', shelf:'cards', name:'Spades', font:"'Lilita One'", ink:'#fff', size:1.15,
+   line:'You and a computer partner against two computers. Bid your tricks, follow suit, and remember: spades beat everything!',
+   chips:['You + partner vs 2 computers','Easy, Medium, Hard','Bids, Nil and bags'], who:['solo']},
   {id:'piles', band:'#1d6866', shelf:'cards', name:'Piles', font:"'Lilita One'", ink:'#fff', size:1.15,
    line:'Build on a castle of 12 face-up piles. Same color always fits, a higher card of the other color takes the pile over. Capture the other team\'s cards!',
    chips:['You and a partner vs 2 computers','Or head to head','Easy, Medium, Hard'], who:['solo']},
@@ -291,6 +294,7 @@ const LIDS = {
   'golf': () => { const g = [['K', 0], [null], ['2', 1], ['9', 3], ['9', 2], [null]]; let c = '';
     g.forEach(([r, s], i) => { const x = 128 + (i % 3) * 46, y = 74 + (i / 3 | 0) * 64; c += r ? pcard(x, y, 40, r, s) : pback(x, y, 40); });
     return `<svg ${V}><rect width="320" height="200" fill="#5aa847"/><ellipse cx="160" cy="104" rx="120" ry="92" fill="#6fbf58"/><path d="M0 200Q60 150 130 176T320 160V200z" fill="#3f8a33"/>${c}<rect x="128" y="138" width="40" height="60" rx="5" fill="none" stroke="#8ff0b4" stroke-width="3" opacity="0"/><path d="M262 150V44" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/><path d="M264 44l34 13-34 13z" fill="#e2462f"/><ellipse cx="262" cy="152" rx="16" ry="5" fill="#2f6c27"/><circle cx="44" cy="150" r="9" fill="#fff" stroke="#d6dde4" stroke-width="2"/></svg>`; },
+  'spades': () => `<svg ${V}><rect width="320" height="200" fill="#1b2433"/>${[0, 1, 2, 3].map(i => `<circle cx="160" cy="104" r="${170 - i * 40}" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="16"/>`).join('')}<path d="${CSUIT[0]}" fill="#2c3a52" transform="translate(110 30) scale(1)"/>${pcard(92, 112, 54, 'A', 1, -16)}${pcard(132, 104, 54, 'K', 3, -6)}${pcard(188, 104, 54, 'Q', 2, 6)}${pcard(228, 112, 54, '2', 0, 16)}<g transform="translate(160 160)"><rect x="-46" y="-15" width="92" height="30" rx="15" fill="#ffd23f"/><text y="7" text-anchor="middle" font-family="'Lilita One', sans-serif" font-size="18" fill="#1b2433">BID 4</text></g></svg>`,
   'piles': () => { let c = ''; const g = [['7', 1], ['2', 3], ['Q', 2], ['5', 0], ['K', 0], ['9', 1], ['A', 3], ['4', 2], ['J', 2], ['3', 0], ['8', 1], ['10', 3]];
     g.forEach(([r, s], i) => { const x = 94 + (i % 4) * 44, y = 48 + (i / 4 | 0) * 54; c += `<rect x="${x - 15}" y="${y - 18}" width="34" height="47" rx="4" fill="#fffdf8" opacity=".5"/>` + pcard(x, y, 34, r, s); });
     return `<svg ${V}><rect width="320" height="200" fill="#1d6866"/>${[0, 1, 2].map(i => `<circle cx="160" cy="100" r="${170 - i * 44}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="18"/>`).join('')}${c}<circle cx="80" cy="34" r="11" fill="#d23a2e" stroke="#fff" stroke-width="2.5"/><text x="80" y="39" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="13" fill="#fff">8</text></svg>`; },

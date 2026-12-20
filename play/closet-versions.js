@@ -17,6 +17,11 @@ const LIST = {
     { id: 'team', name: 'Team Piles', tag: 'Classic, 4 players', p: 'You and a computer partner sit across from each other against two computers. 10 cards each, 12 cards in the castle.', d: ['4 players in 2 teams', 'Partners help each other build piles', 'Each player plays 10 cards'] },
     { id: 'duel', name: 'Head to Head', tag: '2 players', p: 'Just you against the computer. When you both run out of your first 10 cards, the rest of the deck is dealt and you keep going.', d: ['You against 1 computer', '20 cards each, dealt in two hands', 'Longer game, more piles to fight over'] }
   ] },
+  'spades': { title: 'Spades', v: [
+    { id: 'classic', name: 'Classic Spades', tag: 'Classic', p: 'Bid with your partner and play to 500. Nil bids are allowed, and every 10 extra tricks (bags) costs your team 100 points.', d: ['Play to 500', 'Nil = +100 or −100', '10 bags = −100', 'A team at −200 loses'] },
+    { id: 'quick', name: 'Quick Spades', tag: 'Shorter, easier', p: 'Play to 250 and forget about bags. Extra tricks are just 1 point each. Great for learning.', d: ['Play to 250', 'No bag penalty', 'Nil still allowed'] },
+    { id: 'mirror', name: 'Mirror Spades', tag: 'No guessing', p: 'Nobody guesses! Every player bids exactly the number of spades in their hand. No spades means a Nil bid.', d: ['Bid = how many spades you hold', 'Play to 300', 'Bags count like Classic'] }
+  ] },
   'war': { title: 'War', v: [
     { id: 'classic', name: 'Classic War', tag: 'Classic', p: 'Higher card wins both. A tie means WAR: 3 cards face down, then flip one more.', d: ['Ace is high', '3 face-down cards in a war'] },
     { id: 'quick', name: 'Quick War', tag: 'Faster wars', p: 'The same game, but a war only puts 1 card face down before the flip. Wars go faster and swing less.', d: ['1 face-down card in a war', 'Games move along quicker'] },
