@@ -1,5 +1,5 @@
 // Shared helpers for the TV and phone pages.
-import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261220d';
+import { PACKS, TRIVIA, IDEAS, CHAPTERS, FIBS, QUIPS, DOODLES } from './content.js?v=20261220e';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -75,7 +75,7 @@ export const DECK_CREDIT = 'Deck questions adapted from Open Trivia Database and
 const deckCache = {};
 export async function loadDeck(id) {
   if (deckCache[id]) return deckCache[id];
-  const r = await fetch(`decks/${id}.json?v=20261220d`);
+  const r = await fetch(`decks/${id}.json?v=20261220e`);
   if (!r.ok) throw new Error('deck ' + id);
   const a = await r.json();
   return (deckCache[id] = a.map(t => ({ level: t.l || 'I', cat: t.d || id, q: t.q, a: t.a, w: t.w || [], fo: t.fo || 0, tf: t.tf || 0, story: '', src: '', img: '', cal: null })));

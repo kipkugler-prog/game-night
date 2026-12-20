@@ -69,6 +69,9 @@ Each was trimmed, faded and level-matched for the game.
 | slime.mp3 | Slime splat | 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/slime_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | bubbles.mp3 | Bubbles | 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/bubble_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | shatter.mp3 | Glass shatter | ice-breakingshattering/IceShatters_0/IceShatters/LedasLuzta.ogg | zuujis-cc0/opengameart-sound-effect-11 |
+| boom.mp3 | Boom! | 100-cc0-sfx/100-CC0-SFX_0/explosion.ogg | zuujis-cc0/opengameart-sound-effect-10 |
+| firework.mp3 | Firework bang | 25-cc0-bang-firework-sfx/25-CC0-bang-sfx/fw_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
+| cannon.mp3 | Cannon | 25-cc0-bang-firework-sfx/25-CC0-bang-sfx/cannon_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | cymbal.mp3 | Crash cymbal | sounds/soundkit/sfx/short-crash-cymbal.wav | Robj1925/free-sfx-library |
 | drumroll.mp3 | Drum roll | sounds/soundkit/sfx/snare-drumroll.wav | Robj1925/free-sfx-library |
 | badumtss.mp3 | Ba-dum-tss | sounds/soundkit/sfx/bah-dum-tss-sting.wav | Robj1925/free-sfx-library |

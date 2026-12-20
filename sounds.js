@@ -74,7 +74,10 @@ const DEF = [
   ["splash", "Splash", "🌊", 1.38],
   ["slime", "Slime splat", "🟢", 0.5],
   ["bubbles", "Bubbles", "🫧", 0.73],
-  ["shatter", "Glass shatter", "💥", 0.63],
+  ["shatter", "Glass shatter", "🪟", 0.63],
+  ["boom", "Boom!", "💥", 0.5],
+  ["firework", "Firework bang", "🎆", 1.2],
+  ["cannon", "Cannon", "💣", 1.25],
   ["cymbal", "Crash cymbal", "🥁", 1.49],
   ["drumroll", "Drum roll", "🥁", 3.03],
   ["badumtss", "Ba-dum-tss", "🤣", 2.53],
@@ -101,7 +104,7 @@ const BY = Object.fromEntries(DEF.map(d => [d[0], d]));
 export const SOUNDS = DEF.map(([id, name, emoji, len]) => ({ id, name, emoji, len }));
 export const soundName = id => (BY[id] ? BY[id][1] : id);
 export const soundEmoji = id => (BY[id] ? BY[id][2] : '🔊');
-const V = '20261220d', bufs = {}, loading = {};
+const V = '20261220e', bufs = {}, loading = {};
 export function load(id) {
   const c = ac(); if (!c || !BY[id]) return Promise.resolve(null);
   if (bufs[id]) return Promise.resolve(bufs[id]);

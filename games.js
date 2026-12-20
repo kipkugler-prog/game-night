@@ -1,8 +1,8 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220d';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220d';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261220d';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220e';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220e';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261220e';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1299,7 +1299,7 @@ const truths = {
 const MASH_PROMPTS = ['A robot learning to dance', 'Grandpa’s car on a cold morning', 'What a cat dreams about', 'A sneaky ninja who keeps tripping', 'The first day of school for a dinosaur', 'A superhero landing badly', 'What happens when you open the fridge at midnight', 'A wizard’s spell going wrong', 'The world’s worst magic trick', 'An alien ordering pizza', 'Dad trying to fix the sink', 'A snowman melting in slow motion', 'A pirate finding treasure', 'Santa getting stuck in the chimney', 'A baby’s first steps', 'A spaceship running out of gas', 'Mom finding the cookie jar empty', 'A chicken crossing a very busy road', 'A ghost who is scared of people', 'A goldfish’s exciting day', 'The dog after the vet', 'A princess sneezing', 'Your stomach during church', 'A race car that only goes backwards', 'Someone stepping on a LEGO', 'The world’s loudest library', 'A frog winning a talent show', 'Waking up on Christmas morning', 'The microwave popcorn is almost done', 'A ballerina elephant', 'A haunted video game', 'A monster under the bed who is very polite', 'A grandma on a skateboard', 'The last cookie on the plate', 'A volcano with hiccups', 'A sleepover at midnight', 'The teacher just left the room', 'A knight in squeaky armor', 'A bird learning to fly', 'A cowboy riding a tiny horse', 'A shark at the dentist', 'Morning in a house with 12 kids', 'The wifi just went out', 'A bee who lost its buzz', 'A really dramatic sneeze', 'A turtle in a race', 'What penguins do when nobody is watching', 'The family road trip, hour six', 'A genie popping out of a lamp', 'An octopus playing the drums', 'A cow learning to skateboard', 'Brushing a dragon’s teeth', 'The vacuum cleaner wakes up', 'A dog seeing snow for the first time', 'Grandma’s secret dance move', 'A rocket made of spaghetti', 'The bathtub drain at night', 'Opening a jar that won’t open', 'A dinosaur sneezing', 'Trying to be quiet at a sleepover', 'A clumsy waiter with too many plates', 'The world’s slowest race', 'A robot falling in love', 'A haunted refrigerator', 'Your little brother’s band practice', 'A mouse in a fancy restaurant', 'Opening presents too fast', 'A wizard with the hiccups', 'The fish tank at midnight', 'A baby elephant’s first bath', 'A spaceship landing in the backyard', 'Dad’s alarm clock', 'A cat chasing a laser', 'A burp in a quiet church', 'A kangaroo on a trampoline', 'Riding the world’s bumpiest bus', 'A squirrel stealing a whole pizza', 'A sneaky snack at bedtime', 'The tooth fairy dropping your tooth', 'A really bad haircut', 'A dog that thinks it’s a cat', 'A ghost trying to tell a joke', 'A volcano at a birthday party', 'Grandpa’s old car starting up', 'A pirate with a cold', 'A monster making breakfast', 'Making a smoothie with no lid', 'The first snowball fight of the year', 'A chicken laying a golden egg', 'The loudest sneeze in history', 'A snail’s big adventure', 'Stepping in a puddle in new shoes', 'Bath time for a very dirty dog', 'A tiny dragon learning to roar', 'A knight losing a sword fight', 'The time machine is broken', 'Mom stepped on a toy', 'Waking up a bear', 'A wobbly tooth finally comes out', 'The last day of summer'];
 const mash = {
   id: 'mash', name: 'Sound Mash', color: '#f06d2f',
-  blurb: 'A judge picks a funny prompt. Everyone else plays two sounds from their hand that fit it. The TV plays them all, and the judge gives a trophy to the best one.',
+  blurb: 'A judge picks a funny prompt. Everyone else gets 6 new sounds and plays two that fit it. The TV plays them all, and the judge gives a trophy to the best one.',
   settings: [{ k: 'win', label: 'Play until', opts: [[3, 'First to 3 trophies'], [5, 'First to 5 trophies'], [0, 'Everyone judges once']], def: 3 }],
   check: (C, ps) => ps.length < 3 ? 'Needs at least 3 players.' : '',
   fix(g) { g.order = arr(g.order); g.subs = arr(g.subs); g.hands = obj(g.hands); g.scores = obj(g.scores); g.tro = obj(g.tro); g.sdeck = arr(g.sdeck); g.fresh = obj(g.fresh); },
@@ -1308,9 +1308,9 @@ const mash = {
     H.S.g = { order, i: 0, win: +o.win || 0, scores: {}, tro: {}, deck: shuffle(MASH_PROMPTS), sdeck: [], hands: {}, fresh: {}, subs: [] };
     this.pick(H);
   },
-  // everyone keeps their hand; used sounds are replaced with new ones from the sound deck
+  // everyone gets 6 new sounds each round from the shuffled sound deck (no repeats until it runs out)
   deal(g, u) {
-    const hand = arr(g.hands[u]), got = [], first = !hand.length;
+    const hand = [], got = [], first = true; // a fresh hand of 6 every round
     while (hand.length < 6) {
       if (!g.sdeck.length) g.sdeck = shuffle(SOUNDS.map(s => s.id));
       const id = g.sdeck.pop(); if (hand.includes(id)) { if (g.sdeck.every(x => hand.includes(x))) break; continue; }
