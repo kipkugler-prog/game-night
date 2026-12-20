@@ -12,6 +12,31 @@ if (typeof document !== 'undefined') ['pointerdown', 'keydown', 'touchstart'].fo
 
 // id, name, emoji, length in seconds
 const DEF = [
+  ["v_winner", "\"Winner!\"", "🏆", 1.38],
+  ["v_youwin", "\"You win!\"", "🥇", 1.02],
+  ["v_youlose", "\"You lose!\"", "👎", 1.36],
+  ["v_loser", "\"Loser!\"", "😜", 1.38],
+  ["v_congrats", "\"Congratulations!\"", "🎊", 1.31],
+  ["v_flawless", "\"Flawless victory!\"", "💯", 1.8],
+  ["v_gameover", "\"Game over!\"", "☠️", 1.38],
+  ["v_tie", "\"It's a tie!\"", "🤝", 1.33],
+  ["v_fight", "\"Fight!\"", "🥊", 0.86],
+  ["v_prepare", "\"Prepare yourself!\"", "😤", 1.62],
+  ["v_suddendeath", "\"Sudden death!\"", "⚡", 1.46],
+  ["v_finalround", "\"Final round!\"", "🔔", 1.65],
+  ["v_combo", "\"Combo breaker!\"", "🔨", 1.57],
+  ["v_hurry", "\"Hurry up!\"", "🏃", 0.71],
+  ["v_correct", "\"Correct!\"", "✅", 0.63],
+  ["v_wrong", "\"Wrong!\"", "❌", 0.71],
+  ["v_highscore", "\"New high score!\"", "📈", 1.12],
+  ["v_levelup", "\"Level up!\"", "⬆️", 0.81],
+  ["v_missionfailed", "\"Mission failed!\"", "🫡", 1.12],
+  ["v_fireinthehole", "\"Fire in the hole!\"", "🧨", 1.33],
+  ["v_lookout", "\"Look out!\"", "👀", 0.65],
+  ["v_getdown", "\"Get down!\"", "🙇", 0.86],
+  ["v_medic", "\"Medic!\"", "🩹", 0.65],
+  ["v_goGoGo", "\"Go go go!\"", "🏁", 0.99],
+  ["v_ready", "\"Ready?\"", "🤔", 1.02],
   ["dog", "Dog bark", "🐶", 2.04],
   ["puppy", "Sad puppy", "🥺", 2.53],
   ["cat", "Cat meow", "🐱", 1.1],
@@ -104,7 +129,7 @@ const BY = Object.fromEntries(DEF.map(d => [d[0], d]));
 export const SOUNDS = DEF.map(([id, name, emoji, len]) => ({ id, name, emoji, len }));
 export const soundName = id => (BY[id] ? BY[id][1] : id);
 export const soundEmoji = id => (BY[id] ? BY[id][2] : '🔊');
-const V = '20261220f', bufs = {}, loading = {};
+const V = '20261220g', bufs = {}, loading = {};
 export function load(id) {
   const c = ac(); if (!c || !BY[id]) return Promise.resolve(null);
   if (bufs[id]) return Promise.resolve(bufs[id]);

@@ -6,6 +6,31 @@ Each was trimmed, faded and level-matched for the game.
 
 | File | Name | Original file | From |
 |---|---|---|---|
+| v_winner.mp3 | "Winner!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/winner.ogg | Robj1925/free-sfx-library |
+| v_youwin.mp3 | "You win!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/you_win.ogg | Robj1925/free-sfx-library |
+| v_youlose.mp3 | "You lose!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/you_lose.ogg | Robj1925/free-sfx-library |
+| v_loser.mp3 | "Loser!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/loser.ogg | Robj1925/free-sfx-library |
+| v_congrats.mp3 | "Congratulations!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/congratulations.ogg | Robj1925/free-sfx-library |
+| v_flawless.mp3 | "Flawless victory!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/flawless_victory.ogg | Robj1925/free-sfx-library |
+| v_gameover.mp3 | "Game over!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/game_over.ogg | Robj1925/free-sfx-library |
+| v_tie.mp3 | "It's a tie!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/it's_a_tie.ogg | Robj1925/free-sfx-library |
+| v_fight.mp3 | "Fight!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/fight.ogg | Robj1925/free-sfx-library |
+| v_prepare.mp3 | "Prepare yourself!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/prepare_yourself.ogg | Robj1925/free-sfx-library |
+| v_suddendeath.mp3 | "Sudden death!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/sudden_death.ogg | Robj1925/free-sfx-library |
+| v_finalround.mp3 | "Final round!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/final_round.ogg | Robj1925/free-sfx-library |
+| v_combo.mp3 | "Combo breaker!" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/combo_breaker.ogg | Robj1925/free-sfx-library |
+| v_hurry.mp3 | "Hurry up!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/hurry_up.ogg | Robj1925/free-sfx-library |
+| v_correct.mp3 | "Correct!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/correct.ogg | Robj1925/free-sfx-library |
+| v_wrong.mp3 | "Wrong!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/wrong.ogg | Robj1925/free-sfx-library |
+| v_highscore.mp3 | "New high score!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/new_highscore.ogg | Robj1925/free-sfx-library |
+| v_levelup.mp3 | "Level up!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/level_up.ogg | Robj1925/free-sfx-library |
+| v_missionfailed.mp3 | "Mission failed!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/mission_failed.ogg | Robj1925/free-sfx-library |
+| v_fireinthehole.mp3 | "Fire in the hole!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/war_fire_in_the_hole.ogg | Robj1925/free-sfx-library |
+| v_lookout.mp3 | "Look out!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/war_look_out.ogg | Robj1925/free-sfx-library |
+| v_getdown.mp3 | "Get down!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/war_get_down.ogg | Robj1925/free-sfx-library |
+| v_medic.mp3 | "Medic!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Female/war_medic.ogg | Robj1925/free-sfx-library |
+| v_goGoGo.mp3 | "Go go go!" | sounds/lavender-cc0-sounds/kenney_voiceoverpack/Male/war_go_go_go.ogg | Robj1925/free-sfx-library |
+| v_ready.mp3 | "Ready?" | sounds/lavender-cc0-sounds/kenney_voiceoverfighter/Audio/ready.ogg | Robj1925/free-sfx-library |
 | dog.mp3 | Dog bark | dog-sounds/dog/Dog/Dog.wav | zuujis-cc0/opengameart-sound-effect-11 |
 | puppy.mp3 | Sad puppy | dog-sounds/dog/Dog/Sad Dog.wav | zuujis-cc0/opengameart-sound-effect-11 |
 | cat.mp3 | Cat meow | cat-purr-meow/cat_mewfood.wav | zuujis-cc0/opengameart-sound-effect-9 |
