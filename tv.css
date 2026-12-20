@@ -620,3 +620,9 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tchips span{display:inline-flex;align-items:center;gap:.45em;padding:.35em .9em;border-radius:999px;background:var(--c);color:#fff;font:700 1em var(--fb);box-shadow:0 .2em .6em -.2em rgba(0,0,0,.5)}
 .tchips small{font-size:.75em;opacity:.85;background:rgba(0,0,0,.22);border-radius:99px;padding:0 .5em}
 .topx{position:absolute;top:.8em;right:.8em;width:2.2em;height:2.2em;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.2em;cursor:pointer}
+/* robot players */
+.tv .gcard.withbot .why{color:#1d7a6a}
+.av.bot{background:var(--pc,#8a94a6)}
+.mtro{list-style:none;margin:.8em auto 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.4em .9em;font-size:clamp(16px,1.25vw,34px)}
+.mtro li{display:flex;align-items:center;gap:.4em;padding:.25em .7em;border-radius:999px;background:rgba(255,255,255,.08);font-weight:800}
+.mtro i{opacity:.5;font-style:normal}

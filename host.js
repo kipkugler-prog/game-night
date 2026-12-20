@@ -1,8 +1,8 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261219o';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261219o';
-import { ART as PICS } from './cardart.js?v=20261219o';
-import { GAMES, ORDER, rankTV, TROPHY, champLine } from './games.js?v=20261219o';
+import { connect } from './net.js?v=20261220c';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261220c';
+import { ART as PICS } from './cardart.js?v=20261220c';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261220c';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -124,7 +124,7 @@ const H = {
   }
 };
 
-function commit() { S.seq = (S.seq || 0) + 1; net.set(room('state'), clean(S)); watchInputs(); render(); }
+function commit() { S.seq = (S.seq || 0) + 1; net.set(room('state'), clean(S)); watchInputs(); render(); runBots(); }
 function watchInputs() {
   if (inUnsub && inUnsub.key === S.key) return;
   if (inUnsub) inUnsub(); INPUTS = {};
@@ -144,9 +144,39 @@ async function startGame(id, opts) {
     starting = false; if (btn) { btn.disabled = false; btn.textContent = 'Play'; }
     if (!online().length || S.game !== 'lobby') return;
   }
+  addBots(id);
   S.game = id; S.g = {}; S.view = {}; GAMES[id].start(H, opts); commit();
 }
+// ---------- robot players (when there are too few people for a game) ----------
+const BOT_COLORS = ['#8a94a6', '#6c7a91', '#9aa5b8'];
+function botsNeeded(id, humans) { return humans ? Math.max(0, (BOT_MIN[id] || 0) - humans) : 0; }
+function addBots(id) {
+  const humans = online().filter(p => !p.bot).length, n = botsNeeded(id, humans);
+  for (let k = 0; k < n; k++) {
+    const uid = 'bot-' + (k + 1), p = { name: BOT_NAMES[k], color: BOT_COLORS[k], bot: 1, joined: net.now() + 1000 + k, online: true };
+    P[uid] = { ...obj(P[uid]), ...p }; net.update(room('players/' + uid), p);
+  }
+}
+function dropBots() { for (const [u, p] of Object.entries(P)) if (p && p.bot && p.online !== false) { P[u] = { ...p, online: false }; net.update(room('players/' + u), { online: false }); } }
+let botKey = '';
+function runBots() {
+  if (S.game === 'lobby' || S.phase === 'final' || botKey === S.key) return;
+  botKey = S.key; const k = S.key;
+  for (const p of online().filter(p => p.bot)) {
+    let r = null; try { r = botMove(H, p.uid); } catch (e) { r = null; }
+    if (!r || !r.v) continue;
+    setTimeout(() => { if (S.key === k && !INPUTS[p.uid]) net.set(room(`inputs/${k}/${p.uid}`), r.v); }, r.wait * 1000);
+  }
+}
+// real-time games: each robot makes a move every few seconds
+setInterval(() => {
+  const gm = GAMES[S && S.game]; if (!gm || !gm.botLive || S.phase !== gm.livePhase) return;
+  let changed = false;
+  for (const p of online().filter(p => p.bot)) { if (Math.random() < .3) continue; const v = gm.botLive(H, p.uid); if (v && gm.onInput(H, p.uid, v)) changed = true; if (S.phase !== gm.livePhase) break; }
+  if (changed) commit();
+}, 3200);
 function toLobby() {
+  dropBots();
   S.game = 'lobby'; S.phase = 'lobby'; S.n = (S.n || 0) + 1; S.key = 'lobby-' + S.n; S.g = null; S.view = {}; S.expect = null; S.deadline = null;
   net.remove(room('inputs')); ART = {}; artKey = ''; if (artUnsub) { artUnsub(); artUnsub = null; }
   commit();
@@ -306,8 +336,9 @@ function renderLobbyParts() {
   // one shared reason (loading / nobody here yet) is shown once by the join panel; the cards only show their own reasons
   $('#cards').dataset.state = !C ? 'loading' : !ps.length ? 'waiting' : 'ready';
   for (const card of $$('.gcard[data-g]')) {
-    const g = GAMES[card.dataset.g], own = C && ps.length ? g.check(C, ps) : '', why = !C ? 'Loading…' : !ps.length ? 'Waiting for players to join' : own;
-    $('.why', card).textContent = why; $('[data-play]', card).disabled = !!why; card.classList.toggle('blocked', !!own);
+    const g = GAMES[card.dataset.g], bots = C ? botsNeeded(card.dataset.g, ps.length) : 0;
+    const own = C && ps.length ? g.check(C, ps.concat(Array.from({ length: bots }, (_, k) => ({ uid: 'bot-' + (k + 1), bot: 1 })))) : '', why = !C ? 'Loading…' : !ps.length ? 'Waiting for players to join' : own;
+    $('.why', card).textContent = why || (bots ? `🤖 ${bots === 1 ? 'A robot will play too' : bots + ' robots will play too'}` : ''); $('[data-play]', card).disabled = !!why; card.classList.toggle('blocked', !!own); card.classList.toggle('withbot', !why && !!bots);
   }
   const hasCup = Object.keys(S.cup).length;
   $('#cupbox').innerHTML = hasCup ? `${rankTV(S.cup, P, 'Game Night Cup', 6)}<button class="link" id="resetcup">${armed === 'cup' ? 'Tap again to reset the Game Night Cup' : 'Reset the Game Night Cup'}</button>` : '';

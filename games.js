@@ -1,8 +1,8 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261219o';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261219o';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261219o';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220c';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220c';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261220c';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -575,6 +575,17 @@ const heaps = {
       if (!obj(g.ready)[u]) return false;
       g.scores[u] = (g.scores[u] || 0) + 2000;
       H.finish(); H.S.view.champ = `${nameOf(P, u)} shouted HEAPS!`;
+      return true;
+    }
+    // a robot works at a steady pace: one pile every few moves
+    if (v.op === 'bot' && H.P[u] && H.P[u].bot) {
+      g.bp = obj(g.bp); g.bp[u] = (g.bp[u] || 0) + 1; if (g.bp[u] < 6) return false; g.bp[u] = 0;
+      const p = done.findIndex(d => !d); if (p < 0) return false;
+      const it = hIt(arr(g.piles[u][p])[0]); g.piles[u][p] = [0, 1, 2, 3].map(co => it * 4 + co);
+      done[p] = 1; g.done[u] = done; g.scores[u] = (g.scores[u] || 0) + 500;
+      const d = done.filter(Boolean).length;
+      g.feed = [`${nameOf(P, u)} made a set: 4 × ${hName(g.piles[u][p][0])} (${d} of 6)`, ...arr(g.feed)].slice(0, 4);
+      if (d >= 6) { g.ready = { ...obj(g.ready), [u]: 1 }; g.feed = [`${nameOf(P, u)} is ready to shout HEAPS!`, ...g.feed].slice(0, 4); }
       return true;
     }
     if (v.op !== 'swap') return false;
@@ -1285,36 +1296,53 @@ const truths = {
 // ---------- Sound Mash ----------
 // A judge picks a funny prompt. Everyone else picks two sounds from their hand to match it.
 // The TV plays every pair, then the judge picks the best one. Sounds are made in sounds.js (no files).
-const MASH_PROMPTS = ['A robot learning to dance', 'Grandpa’s car on a cold morning', 'What a cat dreams about', 'A sneaky ninja who keeps tripping', 'The first day of school for a dinosaur', 'A superhero landing badly', 'What happens when you open the fridge at midnight', 'A wizard’s spell going wrong', 'The world’s worst magic trick', 'An alien ordering pizza', 'Dad trying to fix the sink', 'A snowman melting in slow motion', 'A pirate finding treasure', 'Santa getting stuck in the chimney', 'A baby’s first steps', 'A spaceship running out of gas', 'Mom finding the cookie jar empty', 'A chicken crossing a very busy road', 'A ghost who is scared of people', 'A goldfish’s exciting day', 'The dog after the vet', 'A princess sneezing', 'Your stomach during church', 'A race car that only goes backwards', 'Someone stepping on a LEGO', 'The world’s loudest library', 'A frog winning a talent show', 'Waking up on Christmas morning', 'The microwave popcorn is almost done', 'A ballerina elephant', 'A haunted video game', 'A monster under the bed who is very polite', 'A grandma on a skateboard', 'The last cookie on the plate', 'A volcano with hiccups', 'A sleepover at midnight', 'The teacher just left the room', 'A knight in squeaky armor', 'A bird learning to fly', 'A cowboy riding a tiny horse', 'A shark at the dentist', 'Morning in a house with 12 kids', 'The wifi just went out', 'A bee who lost its buzz', 'A really dramatic sneeze', 'A turtle in a race', 'What penguins do when nobody is watching', 'The family road trip, hour six', 'A genie popping out of a lamp', 'An octopus playing the drums'];
+const MASH_PROMPTS = ['A robot learning to dance', 'Grandpa’s car on a cold morning', 'What a cat dreams about', 'A sneaky ninja who keeps tripping', 'The first day of school for a dinosaur', 'A superhero landing badly', 'What happens when you open the fridge at midnight', 'A wizard’s spell going wrong', 'The world’s worst magic trick', 'An alien ordering pizza', 'Dad trying to fix the sink', 'A snowman melting in slow motion', 'A pirate finding treasure', 'Santa getting stuck in the chimney', 'A baby’s first steps', 'A spaceship running out of gas', 'Mom finding the cookie jar empty', 'A chicken crossing a very busy road', 'A ghost who is scared of people', 'A goldfish’s exciting day', 'The dog after the vet', 'A princess sneezing', 'Your stomach during church', 'A race car that only goes backwards', 'Someone stepping on a LEGO', 'The world’s loudest library', 'A frog winning a talent show', 'Waking up on Christmas morning', 'The microwave popcorn is almost done', 'A ballerina elephant', 'A haunted video game', 'A monster under the bed who is very polite', 'A grandma on a skateboard', 'The last cookie on the plate', 'A volcano with hiccups', 'A sleepover at midnight', 'The teacher just left the room', 'A knight in squeaky armor', 'A bird learning to fly', 'A cowboy riding a tiny horse', 'A shark at the dentist', 'Morning in a house with 12 kids', 'The wifi just went out', 'A bee who lost its buzz', 'A really dramatic sneeze', 'A turtle in a race', 'What penguins do when nobody is watching', 'The family road trip, hour six', 'A genie popping out of a lamp', 'An octopus playing the drums', 'A cow learning to skateboard', 'Brushing a dragon’s teeth', 'The vacuum cleaner wakes up', 'A dog seeing snow for the first time', 'Grandma’s secret dance move', 'A rocket made of spaghetti', 'The bathtub drain at night', 'Opening a jar that won’t open', 'A dinosaur sneezing', 'Trying to be quiet at a sleepover', 'A clumsy waiter with too many plates', 'The world’s slowest race', 'A robot falling in love', 'A haunted refrigerator', 'Your little brother’s band practice', 'A mouse in a fancy restaurant', 'Opening presents too fast', 'A wizard with the hiccups', 'The fish tank at midnight', 'A baby elephant’s first bath', 'A spaceship landing in the backyard', 'Dad’s alarm clock', 'A cat chasing a laser', 'A burp in a quiet church', 'A kangaroo on a trampoline', 'Riding the world’s bumpiest bus', 'A squirrel stealing a whole pizza', 'A sneaky snack at bedtime', 'The tooth fairy dropping your tooth', 'A really bad haircut', 'A dog that thinks it’s a cat', 'A ghost trying to tell a joke', 'A volcano at a birthday party', 'Grandpa’s old car starting up', 'A pirate with a cold', 'A monster making breakfast', 'Making a smoothie with no lid', 'The first snowball fight of the year', 'A chicken laying a golden egg', 'The loudest sneeze in history', 'A snail’s big adventure', 'Stepping in a puddle in new shoes', 'Bath time for a very dirty dog', 'A tiny dragon learning to roar', 'A knight losing a sword fight', 'The time machine is broken', 'Mom stepped on a toy', 'Waking up a bear', 'A wobbly tooth finally comes out', 'The last day of summer'];
 const mash = {
   id: 'mash', name: 'Sound Mash', color: '#f06d2f',
-  blurb: 'A judge picks a funny prompt. Everyone else picks two sounds that fit it. The TV plays them all, and the judge picks the best.',
-  settings: [{ k: 'n', label: 'Rounds', opts: [[0, 'Everyone judges once'], [3, '3'], [5, '5'], [8, '8']], def: 0 }],
+  blurb: 'A judge picks a funny prompt. Everyone else plays two sounds from their hand that fit it. The TV plays them all, and the judge gives a trophy to the best one.',
+  settings: [{ k: 'win', label: 'Play until', opts: [[3, 'First to 3 trophies'], [5, 'First to 5 trophies'], [0, 'Everyone judges once']], def: 3 }],
   check: (C, ps) => ps.length < 3 ? 'Needs at least 3 players.' : '',
-  fix(g) { g.judges = arr(g.judges); g.subs = arr(g.subs); g.hands = obj(g.hands); g.scores = obj(g.scores); },
+  fix(g) { g.order = arr(g.order); g.subs = arr(g.subs); g.hands = obj(g.hands); g.scores = obj(g.scores); g.tro = obj(g.tro); g.sdeck = arr(g.sdeck); g.fresh = obj(g.fresh); },
   start(H, o) {
-    const ps = shuffle(H.online().map(p => p.uid)); let judges = ps.slice();
-    const n = +o.n || ps.length; while (judges.length < n) judges = judges.concat(shuffle(ps)); judges = judges.slice(0, n);
-    H.S.g = { judges, i: 0, scores: {}, deck: shuffle(MASH_PROMPTS), hands: {}, subs: [] };
+    const order = shuffle(H.online().map(p => p.uid));
+    H.S.g = { order, i: 0, win: +o.win || 0, scores: {}, tro: {}, deck: shuffle(MASH_PROMPTS), sdeck: [], hands: {}, fresh: {}, subs: [] };
     this.pick(H);
   },
+  // everyone keeps their hand; used sounds are replaced with new ones from the sound deck
+  deal(g, u) {
+    const hand = arr(g.hands[u]), got = [], first = !hand.length;
+    while (hand.length < 6) {
+      if (!g.sdeck.length) g.sdeck = shuffle(SOUNDS.map(s => s.id));
+      const id = g.sdeck.pop(); if (hand.includes(id)) { if (g.sdeck.every(x => hand.includes(x))) break; continue; }
+      hand.push(id); got.push(id);
+    }
+    g.hands[u] = hand; g.fresh[u] = first ? [] : got;
+  },
+  judgeOf(H) {
+    const g = H.S.g, on = new Set(H.online().map(p => p.uid));
+    for (let k = 0; k < g.order.length; k++) { const u = g.order[(g.i + k) % g.order.length]; if (on.has(u)) return u; }
+    return g.order[g.i % g.order.length];
+  },
   pick(H) {
-    const g = H.S.g, judge = g.judges[g.i];
+    const g = H.S.g; this.fix(g); const judge = this.judgeOf(H);
     if (g.deck.length < 2) g.deck = shuffle(MASH_PROMPTS);
     const choices = [g.deck.pop(), g.deck.pop()];
-    H.phase('pick', { dur: 20, expect: [judge], view: { judge, choices, n: g.i + 1, of: g.judges.length } });
+    const of = g.win ? 0 : g.order.length;
+    H.phase('pick', { dur: 20, expect: [judge], view: { judge, choices, n: g.i + 1, of } });
   },
   next(H) {
     const S = H.S, g = S.g; this.fix(g);
     if (S.phase === 'pick') {
       const judge = S.view.judge, v = obj(H.inputs[judge]), prompt = S.view.choices[v.a === 1 ? 1 : 0];
-      const hands = {}; for (const u of others(H, judge)) hands[u] = shuffle(SOUNDS.map(s => s.id)).slice(0, 6);
-      g.hands = hands;
-      return H.phase('make', { dur: 50, expect: Object.keys(hands), view: { judge, prompt, n: S.view.n, of: S.view.of } });
+      const players = others(H, judge); for (const u of players) this.deal(g, u);
+      return H.phase('make', { dur: 50, expect: players, view: { judge, prompt, n: S.view.n, of: S.view.of } });
     }
     if (S.phase === 'make') {
       const subs = [];
-      for (const [u, v0] of Object.entries(obj(H.inputs))) { const s = arr(obj(v0).s); const hand = arr(g.hands[u]); if (s.length === 2 && s.every(x => hand.includes(x))) subs.push({ u, s }); }
+      for (const [u, v0] of Object.entries(obj(H.inputs))) {
+        const s = arr(obj(v0).s), hand = arr(g.hands[u]);
+        if (s.length === 2 && s[0] !== s[1] && s.every(x => hand.includes(x))) { subs.push({ u, s }); g.hands[u] = hand.filter(x => !s.includes(x)); }
+      }
       g.subs = shuffle(subs);
       if (!g.subs.length) return H.phase('reveal', { auto: 6, view: { ...S.view, subs: [], win: -1, none: 1 } });
       const len = g.subs.reduce((t, x) => t + pairLen(x.s[0], x.s[1]) + 1.2, 0);
@@ -1324,22 +1352,31 @@ const mash = {
     if (S.phase === 'judge') {
       const v = obj(H.inputs[S.view.judge]); let win = v.a != null && g.subs[v.a] ? v.a : -1, auto = 0;
       if (win < 0) { win = Math.floor(Math.random() * g.subs.length); auto = 1; }
-      const w = g.subs[win]; add(g, w.u, 1000);
-      return H.phase('reveal', { auto: 9, view: { ...S.view, subs: g.subs.map(x => ({ s: x.s, u: x.u })), win, auto, gains: { [w.u]: 1000 } } });
+      const w = g.subs[win]; add(g, w.u, 1000); g.tro[w.u] = (g.tro[w.u] || 0) + 1;
+      return H.phase('reveal', { auto: 10, view: { ...S.view, subs: g.subs.map(x => ({ s: x.s, u: x.u })), win, auto, gains: { [w.u]: 1000 }, tro: { ...g.tro } } });
     }
     if (S.phase === 'reveal') {
-      g.i++; if (g.i >= g.judges.length) return H.finish();
-      if (g.i % 4 === 0) return H.phase('scores', { auto: 6, view: {} });
+      g.i++;
+      const top = Math.max(0, ...Object.values(g.tro));
+      if ((g.win && top >= g.win) || (!g.win && g.i >= g.order.length) || g.i >= g.order.length * 8) {
+        const best = Object.keys(g.tro).filter(u => g.tro[u] === top);
+        H.finish(); if (best.length) H.S.view.champ = best.length > 1 ? `A tie! ${best.map(u => nameOf(H.P, u)).join(' & ')} have ${top} trophies each` : `${nameOf(H.P, best[0])} wins with ${top} ${top === 1 ? 'trophy' : 'trophies'}!`;
+        return;
+      }
       return this.pick(H);
     }
     if (S.phase === 'scores') return this.pick(H);
+  },
+  troTV(g, P, tro) {
+    const t = obj(tro), us = arr(g.order).slice().sort((a, b) => (t[b] || 0) - (t[a] || 0));
+    return `<ul class="mtro">${us.map(u => `<li>${avatar(P[u], 'sm')}<span>${esc(nameOf(P, u))}</span><b>${'🏆'.repeat(Math.min(t[u] || 0, 6)) || '<i>–</i>'}</b></li>`).join('')}</ul>`;
   },
   pairHTML(x, i, P, { win = -1, show = false } = {}) {
     return `<li id="mash${i}" data-s="${x.s[0]},${x.s[1]}" class="mpair${i === win ? ' win' : ''}" style="--ac:${ANS[i % 10].c}"><b>${ANS[i % 10].k}</b><span class="ms">${soundEmoji(x.s[0])} ${esc(soundName(x.s[0]))}</span><i>+</i><span class="ms">${soundEmoji(x.s[1])} ${esc(soundName(x.s[1]))}</span>${show && x.u ? `<em>${avatar(P[x.u], 'sm')}${esc(nameOf(P, x.u))}</em>` : ''}</li>`;
   },
   tv(S, P) {
     const v = S.view, g = S.g || {};
-    if (S.phase === 'pick') return `<div class="center">${kicker(`Sound Mash · round ${v.n} of ${v.of}`)}<div class="ttwho">${avatar(P[v.judge], 'lg')}${big(`${nameOf(P, v.judge)} is the judge!`, 'huge')}</div><p class="sub">${esc(nameOf(P, v.judge))}, pick a prompt on your phone.</p></div>`;
+    if (S.phase === 'pick') return `<div class="center">${kicker(`Sound Mash · round ${v.n}${v.of ? ` of ${v.of}` : ''}${g.win ? ` · first to ${g.win} 🏆` : ''}`)}<div class="ttwho">${avatar(P[v.judge], 'lg')}${big(`${nameOf(P, v.judge)} is the judge!`, 'huge')}</div><p class="sub">${esc(nameOf(P, v.judge))}, pick a prompt on your phone.</p></div>`;
     if (S.phase === 'make') return `<div class="center">${kicker(`Judge: ${nameOf(P, v.judge)}`)}${big(v.prompt, 'huge')}<p class="sub">Everyone else: pick two sounds that fit. Tap a sound on your phone to hear it first.</p></div>`;
     if (S.phase === 'play' || S.phase === 'judge') {
       if (S.phase === 'play' && mashShown !== S.key) { mashShown = S.key; setTimeout(() => mashShow(arr(v.subs)), 700); }
@@ -1349,7 +1386,7 @@ const mash = {
       if (v.none) return `<div class="center">${big('Nobody picked sounds!', 'huge')}<p class="sub">On to the next round.</p></div>`;
       const w = arr(v.subs)[v.win];
       if (w && mashShown !== S.key) { mashShown = S.key; setTimeout(() => playPair(w.s[0], w.s[1]), 500); }
-      return `${kicker(v.auto ? 'The judge didn’t pick, so the computer did' : `${nameOf(P, v.judge)} picked`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P, { win: v.win, show: true })).join('')}</ol>${w ? `<p class="sub">${esc(nameOf(P, w.u))} wins the round! +1,000</p>` : ''}`;
+      return `${kicker(v.auto ? 'The judge didn’t pick, so the computer did' : `${nameOf(P, v.judge)} picked`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P, { win: v.win, show: true })).join('')}</ol>${w ? `<p class="sub">${esc(nameOf(P, w.u))} gets a trophy! 🏆</p>` : ''}${this.troTV(g, P, v.tro || g.tro)}`;
     }
     if (S.phase === 'scores') return rankTV(g.scores, P, 'Leaderboard');
   },
@@ -1363,7 +1400,7 @@ const mash = {
       if (v.judge === me) return lookTV('You’re the judge!', `Everyone is picking sounds for “${v.prompt}”.`);
       if (mine) return wait('Sounds locked in!', 'Listen on the TV soon…', 'check');
       const hand = arr(obj(g.hands)[me]);
-      return `<div class="pphone mphone"><p class="qk">Pick 2 sounds for</p><h2 class="mprompt">${esc(v.prompt)}</h2><p class="psmall">Tap ▶ to hear a sound. Tap a sound’s name to pick it. Order matters!</p><div class="mhand">${hand.map(id => `<div class="mcard" data-snd="${id}"><button type="button" class="mplay" data-hear="${id}" aria-label="Hear ${esc(soundName(id))}">▶</button><button type="button" class="mpick" data-pick="${id}"><span class="me">${soundEmoji(id)}</span>${esc(soundName(id))}<em></em></button></div>`).join('')}</div><div class="mbar"><button type="button" class="ghost" id="mhearpair" disabled>Hear my pair</button><button type="button" class="go big" id="msend" disabled>Send my 2 sounds</button></div></div>`;
+      return `<div class="pphone mphone"><p class="qk">Pick 2 sounds for</p><h2 class="mprompt">${esc(v.prompt)}</h2><p class="psmall">Tap ▶ to hear a sound. Tap a sound’s name to pick it. Order matters!</p><div class="mhand">${hand.map(id => `<div class="mcard" data-snd="${id}"><button type="button" class="mplay" data-hear="${id}" aria-label="Hear ${esc(soundName(id))}">▶</button><button type="button" class="mpick" data-pick="${id}"><span class="me">${soundEmoji(id)}</span>${esc(soundName(id))}${arr(obj(g.fresh)[me]).includes(id) ? '<small class="mnew">NEW</small>' : ''}<em></em></button></div>`).join('')}</div><div class="mbar"><button type="button" class="ghost" id="mhearpair" disabled>Hear my pair</button><button type="button" class="go big" id="msend" disabled>Send my 2 sounds</button></div></div>`;
     }
     if (S.phase === 'play') return lookTV('Listen to the TV!', v.judge === me ? 'Pick your favorite next.' : 'Can you tell which one is yours?');
     if (S.phase === 'judge') {
@@ -1371,7 +1408,7 @@ const mash = {
       if (mine) return wait('Picked!', 'Look at the TV.', 'check');
       return `<div class="pphone mphone"><p class="qk">You’re the judge</p><h2 class="mprompt">${esc(v.prompt)}</h2><p class="psmall">Tap ▶ to hear a pair again on your phone. Then pick the best one.</p><div class="mhand">${arr(v.subs).map((x, i) => `<div class="mcard"><button type="button" class="mplay" data-hearpair="${x.s[0]},${x.s[1]}" aria-label="Hear pair ${ANS[i % 10].k}">▶</button><button type="button" class="mpick" data-choice="${i}" style="--ac:${ANS[i % 10].c}"><b class="mk">${ANS[i % 10].k}</b>${soundEmoji(x.s[0])} ${esc(soundName(x.s[0]))} + ${soundEmoji(x.s[1])} ${esc(soundName(x.s[1]))}</button></div>`).join('')}</div></div>`;
     }
-    if (S.phase === 'reveal') { const p = obj(v.gains)[me]; return p ? resultPhone(true, p, 'Your sounds won the round!', 'Winner!') : lookTV(v.none ? 'Next round!' : 'See who won on the TV!'); }
+    if (S.phase === 'reveal') { const p = obj(v.gains)[me]; return p ? resultPhone(true, p, 'Your sounds won a trophy! 🏆', 'Winner!') : lookTV(v.none ? 'Next round!' : 'See who won on the TV!'); }
     if (S.phase === 'scores') return lookTV('Leaderboard!', standingP(g.scores, me));
     return lookTV();
   },
@@ -1413,7 +1450,7 @@ const match = {
   blurb: 'Cards lie face down on the TV. On your turn, tap two card numbers on your phone. Find a pair to score and go again!',
   settings: [{ k: 'theme', label: 'Pictures', opts: ART_OPTS, def: 'christmas' }, { k: 'pairs', label: 'Cards', opts: [[8, '16 cards'], [12, '24 cards'], [18, '36 cards']], def: 12 }],
   check: () => '',
-  fix(g) { g.cards = arr(g.cards); g.got = arr(g.got); g.order = arr(g.order); g.up = arr(g.up); g.scores = obj(g.scores); g.pairs = obj(g.pairs); },
+  fix(g) { g.cards = arr(g.cards); g.got = arr(g.got); g.seen = arr(g.seen); g.order = arr(g.order); g.up = arr(g.up); g.scores = obj(g.scores); g.pairs = obj(g.pairs); },
   start(H, o) {
     const theme = ART[o.theme] ? o.theme : 'christmas', n = [8, 12, 18].includes(+o.pairs) ? +o.pairs : 12;
     const items = shuffle(artOf(theme).items.map((_, i) => i)).slice(0, n);
@@ -1429,7 +1466,7 @@ const match = {
     if (S.phase === 'flip') {
       const who = S.view.who, free = g.cards.map((_, i) => i).filter(i => !g.got[i] && !g.up.includes(i));
       const a = obj(H.inputs[who]).a, i = free.includes(a) ? a : free[Math.floor(Math.random() * free.length)];
-      g.up = g.up.concat([i]);
+      g.up = g.up.concat([i]); g.seen = [...new Set(arr(g.seen).concat([i]))];
       if (g.up.length < 2) return H.phase('flip', { dur: 20, expect: [who], view: { ...S.view } });
       const [x, y] = g.up, hit = g.cards[x] === g.cards[y];
       if (hit) { g.got[x] = who; g.got[y] = who; add(g, who, 300); g.pairs[who] = (g.pairs[who] || 0) + 1; }
@@ -1489,3 +1526,88 @@ const idea = Object.assign(Object.create(trivia), {
 
 export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, match, heaps, eights, fish, dots, four, hang };
 export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];
+
+// ---------- Robot players ----------
+// When someone plays alone (or there are too few people), the TV adds robot players.
+// Each game can have bot(H, uid): what the robot sends this phase (undefined = use the default: tap a random choice).
+export const BOT_NAMES = ['Robo Rex', 'Beep Bop', 'Sir Bolts'];
+const BOT_FIBS = ['pickles', 'socks', 'bananas', 'spaghetti', 'penguins', 'pancakes', 'marshmallows', 'tacos', 'giraffes', 'bubble gum', 'rubber ducks', 'meatballs', 'cupcakes', 'jellybeans', 'popcorn', 'hamsters', 'waffles', 'balloons', 'noodles', 'llamas', 'Tuesday', 'purple', 'cheese', 'kazoos', 'robots'];
+const BOT_QUIPS = ['Beep boop. That is a secret.', 'Ask my toaster, she knows.', 'Too many batteries', 'A very confused llama', 'Error 404: answer not found', 'Grandma, but faster', 'Spaghetti. Always spaghetti.', 'Dancing like nobody is watching', 'A sock with no partner', 'I plead the fifth sandwich', 'Whatever the dog did', 'Just add more glitter', 'A dramatic slow-motion sneeze', 'Three raccoons in a trench coat', 'The wifi password', 'A really loud whisper', 'Pancakes for dinner', 'My circuits say yes', 'Two left shoes', 'Something sticky'];
+const BOT_TITLES = ['A potato with feelings', 'My robot cousin', 'A very sad noodle', 'Grandpa on vacation', 'A pizza in space', 'The world’s worst sandwich', 'A dog doing taxes', 'A happy blob', 'Bigfoot’s selfie', 'A haunted sock'];
+const BOT_TRUTHS = ['I run on batteries', 'I have never eaten a vegetable', 'I can count to a million', 'I like the color silver', 'I go beep when I am happy', 'I am scared of magnets', 'I was built on a Tuesday', 'I have three screws in my elbow'];
+const BOT_LIES = ['I can swim really well', 'I love taking baths', 'I have a pet cat named Rusty', 'I grew up on a farm', 'I am allergic to peanuts', 'I have been to the moon'];
+const BOT_DOODLE = [[0, 1, 300, 330, 700, 330, 700, 700, 300, 700, 300, 330], [0, 1, 500, 330, 500, 200], [0, 1, 470, 190, 500, 160, 530, 190, 500, 220, 470, 190], [0, 1, 390, 430, 440, 430, 440, 480, 390, 480, 390, 430], [0, 1, 560, 430, 610, 430, 610, 480, 560, 480, 560, 430], [0, 1, 380, 590, 440, 620, 500, 590, 560, 620, 620, 590], [0, 1, 300, 480, 240, 520, 260, 560], [0, 1, 700, 480, 760, 520, 740, 560]];
+export const isBot = (P, u) => !!(P[u] && P[u].bot);
+// what a robot sends for the current phase, and how long it "thinks" first (seconds)
+export function botMove(H, u) {
+  const S = H.S, gm = GAMES[S.game]; if (!gm) return null;
+  if (gm.bot) { const r = gm.bot(H, u); if (r !== undefined) return r; }
+  if (S.expect && !obj(S.expect)[u]) return null;
+  let html = ''; try { html = gm.phone(S, u, null, H.P) || ''; } catch (e) { return null; }
+  const opts = [...html.matchAll(/<button[^>]*data-choice="(\d+)"[^>]*>/g)].filter(m => !/\sdisabled/.test(m[0])).map(m => +m[1]);
+  return opts.length ? { v: { a: pick(opts), t: H.now() }, wait: 3 + Math.random() * 6 } : null;
+}
+const later = (v, lo = 3, hi = 9) => ({ v, wait: lo + Math.random() * (hi - lo) });
+trivia.bot = function (H, u) {
+  const S = H.S, g = S.g; if (S.phase !== 'ask' || !g.qs) return undefined;
+  const q = g.qs[g.i]; return later({ a: Math.random() < .55 ? q.a : Math.floor(Math.random() * q.opts.length), t: H.now() }, 3, 11);
+};
+idea.bot = trivia.bot;
+fibs.bot = function (H, u) {
+  const S = H.S, g = S.g;
+  if (S.phase === 'write') return later({ t: pick(BOT_FIBS) }, 6, 14);
+  if (S.phase === 'vote') { const ch = arr(S.view.choices), real = ch.findIndex(c => c.real), fake = ch.map((c, i) => i).filter(i => !c.real && !arr(ch[i].by).includes(u)); return later({ a: Math.random() < .5 || !fake.length ? real : pick(fake), t: H.now() }); }
+  return null;
+};
+quip.bot = function (H, u) {
+  const S = H.S, g = S.g; if (S.phase !== 'write') return undefined;
+  const v = {}; g.m.forEach((m, k) => { if (m.by.includes(u)) v['q' + k] = pick(BOT_QUIPS); });
+  return Object.keys(v).length ? later(v, 8, 16) : null;
+};
+doodle.bot = function (H, u) {
+  const S = H.S;
+  if (S.phase === 'draw') return later({ s: BOT_DOODLE }, 10, 20);
+  if (S.phase === 'title') return S.view.artist === u ? null : later({ t: pick(BOT_TITLES) }, 6, 14);
+  return undefined;
+};
+survey.bot = function (H, u) {
+  const S = H.S; if (S.phase !== 'fill') return undefined;
+  const v = {}; for (const id of arr(S.view.qids)) { const sv = SV(id); if (sv) v[id] = pick(sv.known); }
+  return later(v, 10, 20);
+};
+truths.bot = function (H, u) {
+  const S = H.S; if (S.phase !== 'write') return undefined;
+  const [t1, t2] = shuffle(BOT_TRUTHS); return later({ t1, t2, l: pick(BOT_LIES) }, 10, 20);
+};
+mash.bot = function (H, u) {
+  const S = H.S, g = S.g; if (S.phase !== 'make') return undefined;
+  const hand = arr(obj(g.hands)[u]); if (hand.length < 2) return null;
+  return later({ s: shuffle(hand).slice(0, 2), t: H.now() }, 6, 14);
+};
+hang.bot = function (H, u) {
+  const S = H.S, g = S.g; if (S.phase !== 'guess') return undefined;
+  this.fix(g); const w = this.word(g).w, blanks = this.shown(g).filter(c => c === '_').length;
+  if (blanks <= 2 && Math.random() < .5) return later({ solve: w, t: H.now() }, 4, 10);
+  const left = [...'etaoinsrhldcumfpgwybvkxjqz'].filter(c => !g.tried.includes(c)).slice(0, 8);
+  return left.length ? later({ l: pick(left), t: H.now() }, 3, 10) : null;
+};
+// Memory Match: the robot remembers most of the cards it has seen
+match.bot = function (H, u) {
+  const S = H.S, g = S.g; if (S.phase !== 'flip' || S.view.who !== u) return S.phase === 'flip' ? null : undefined;
+  this.fix(g);
+  const seen = arr(g.seen).filter(i => !g.got[i] && !g.up.includes(i) && Math.random() < .6);
+  const free = g.cards.map((_, i) => i).filter(i => !g.got[i] && !g.up.includes(i));
+  const unseen = free.filter(i => !arr(g.seen).includes(i)), any = unseen.length ? unseen : free;
+  let a;
+  if (g.up.length) { const twin = seen.find(i => g.cards[i] === g.cards[g.up[0]]); a = twin != null ? twin : pick(any); }
+  else { const pair = seen.find(i => seen.some(j => j !== i && g.cards[j] === g.cards[i])); a = pair != null ? pair : pick(any); }
+  return later({ a, t: H.now() }, 2, 4);
+};
+// Holiday Heaps: every couple of seconds the robot makes one good swap
+heaps.botLive = function (H, u) {
+  const g = H.S.g;
+  if (obj(g.ready)[u]) return Math.random() < .35 ? { op: 'shout' } : null;
+  return { op: 'bot' };
+};
+// how many players each game needs; card and team games bring their own computer player
+export const BOT_MIN = { trivia: 2, idea: 2, hang: 2, survey: 2, fibs: 3, quip: 3, doodle: 3, truths: 3, mash: 3, match: 2, heaps: 2 };
