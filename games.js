@@ -1,8 +1,8 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220c';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220c';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen } from './sounds.js?v=20261220c';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220d';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220d';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261220d';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1375,6 +1375,7 @@ const mash = {
     return `<li id="mash${i}" data-s="${x.s[0]},${x.s[1]}" class="mpair${i === win ? ' win' : ''}" style="--ac:${ANS[i % 10].c}"><b>${ANS[i % 10].k}</b><span class="ms">${soundEmoji(x.s[0])} ${esc(soundName(x.s[0]))}</span><i>+</i><span class="ms">${soundEmoji(x.s[1])} ${esc(soundName(x.s[1]))}</span>${show && x.u ? `<em>${avatar(P[x.u], 'sm')}${esc(nameOf(P, x.u))}</em>` : ''}</li>`;
   },
   tv(S, P) {
+    preloadAll();
     const v = S.view, g = S.g || {};
     if (S.phase === 'pick') return `<div class="center">${kicker(`Sound Mash · round ${v.n}${v.of ? ` of ${v.of}` : ''}${g.win ? ` · first to ${g.win} 🏆` : ''}`)}<div class="ttwho">${avatar(P[v.judge], 'lg')}${big(`${nameOf(P, v.judge)} is the judge!`, 'huge')}</div><p class="sub">${esc(nameOf(P, v.judge))}, pick a prompt on your phone.</p></div>`;
     if (S.phase === 'make') return `<div class="center">${kicker(`Judge: ${nameOf(P, v.judge)}`)}${big(v.prompt, 'huge')}<p class="sub">Everyone else: pick two sounds that fit. Tap a sound on your phone to hear it first.</p></div>`;
@@ -1414,6 +1415,8 @@ const mash = {
   },
   bindPhone({ root, submit, S }) {
     const box = root.querySelector('.mphone'); if (!box) return;
+    box.querySelectorAll('[data-snd]').forEach(el => loadSound(el.dataset.snd));
+    box.querySelectorAll('[data-hearpair]').forEach(el => el.dataset.hearpair.split(',').forEach(loadSound));
     let picked = [];
     const sync = () => {
       for (const c of box.querySelectorAll('.mcard[data-snd]')) { const k = picked.indexOf(c.dataset.snd); c.classList.toggle('on', k >= 0); const em = c.querySelector('em'); if (em) em.textContent = k >= 0 ? (k ? '2nd' : '1st') : ''; }
