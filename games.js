@@ -1,9 +1,9 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261222a';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261222a';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261222a';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261222a';
+import { CARD_GAMES } from './cardgames.js?v=20261222b';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261222b';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261222b';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261222b';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1381,7 +1381,7 @@ const mash = {
   end(H) { this.finale(H); },
   onFinal(S) {
     mashShown = S.key; const k = obj(S.view).kick; if (!k) return;
-    const roll = play('drumroll', .3, .55); const said = play(k[0] === 'W' ? 'w_winner' : 'v_tie', roll + .4, 1);
+    const roll = play('drumroll', .3, .55); const said = play(k[0] === 'W' ? 'w_winner' : 'w_tie', roll + .4, 1);
     play('cheer', roll + .4 + said + .1, .8);
   },
   troTV(g, P, tro) {

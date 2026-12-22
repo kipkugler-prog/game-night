@@ -265,3 +265,15 @@ body:has(#jf) .hostlink{display:block}
 .cgmeld b{font:700 1.6em/1 var(--fd)}.cgmeld small{font:800 .74em/1 var(--fb);white-space:nowrap}
 .cgmeld i{position:absolute;right:-.5em;top:-.5em;padding:.2em .4em;border-radius:1em;background:#7a3fc2;color:#fff;font:700 .7em/1 var(--fb)}
 .cgmeld.clean{background:#ffd23f}.cgmeld.dirty{background:#ffb98f}.cgmeld.ok{outline:3px solid #8ff0b4;outline-offset:2px}
+
+/* ---------- How to play popup (TV and phone) ---------- */
+.howto{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(5,8,25,.78)}
+.howbox{width:min(100%,46em);max-height:100%;overflow:auto;padding:1.3em 1.4em 1.2em;border-radius:22px;background:#fffdf8;color:#1d2a24;box-shadow:0 1.5em 4em rgba(0,0,0,.55)}
+.howk{margin:0;font:700 .9em var(--fb);color:#5b6b63}.howbox h2{margin:.05em 0 .5em;font:600 1.9em/1.1 var(--fd)}
+.howsteps{margin:0;padding:0;list-style:none;counter-reset:h;display:grid;gap:.65em}
+.howsteps li{counter-increment:h;display:grid;grid-template-columns:2em 1fr;gap:.6em;align-items:start;font:600 1.08em/1.4 var(--fb)}
+.howsteps li::before{content:counter(h);display:grid;place-items:center;width:1.75em;height:1.75em;border-radius:50%;background:#1f8f89;color:#fff;font:700 1em/1 var(--fd)}
+.howlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(9em,1fr));gap:.5em}
+.howlist button{min-height:48px;padding:.4em .6em;border:0;border-left:8px solid var(--gc);border-radius:12px;background:#f0f4ef;color:#1d2a24;font:600 1.02em var(--fd);text-align:left;cursor:pointer}
+.howbar{position:sticky;bottom:-1.2em;display:flex;gap:.6em;justify-content:flex-end;margin:1em -1.4em -1.2em;padding:.8em 1.4em;background:#fffdf8}
+.howbar .ghost{color:#1d2a24;border-color:#c9d2cb;background:none}

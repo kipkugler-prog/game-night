@@ -400,3 +400,6 @@ body.phone:has(#jf) .hostlink{display:flex}
 .hfmine button{padding:0;border:0;background:none;color:inherit;font:inherit}
 .vhand .pcb .pcd{--w:min(17vw,80px)}.vhand .phand{flex-wrap:nowrap;gap:5px;touch-action:none}
 .pbody:has(.cgp){animation:none!important}
+
+.ptop .howp{margin-left:auto;min-width:44px;padding-inline:0;font-size:19px}.ptop .howp+.leave{margin-left:6px}
+.howl{margin-top:20px;min-height:50px;padding:0 20px}

@@ -1,78 +1,46 @@
 # Sound Mash sounds
 
-Every sound effect here is a real recording or sound effect released under CC0 1.0 / public domain (no credit needed; listed with thanks).
+The sound effects in the first table are CC0 1.0 / public domain (no credit needed; listed with thanks). The field recordings at the end are CC0 or CC-BY, as marked.
 Most come from OpenGameArt CC0 packs (copies kept at github.com/zuujis-cc0) and the free-sfx-library collection (github.com/Robj1925/free-sfx-library: sfx-kit by Wyzowl, soundkit, Kenney, lavender.pet packs).
 Each was trimmed, faded and level-matched for the game.
 
-The spoken lines (`v_*_f.mp3`, `v_*_m.mp3`, `w_winner_*`) were made for this game with Kokoro, an open speech model (Apache 2.0): `_f` is a woman's voice, `_m` a man's.
+The spoken lines (`v_*_f.mp3`, `v_*_m.mp3`) are real voice actors from Kenney's Voiceover Pack (CC0). The host lines (`w_*`) were made for this game with Kokoro, an open speech model (Apache 2.0).
 
 | File | Name | Original file | From |
 |---|---|---|---|
-| dog.mp3 | Dog bark | dog-sounds/dog/Dog/Dog.wav | zuujis-cc0/opengameart-sound-effect-11 |
 | puppy.mp3 | Sad puppy | dog-sounds/dog/Dog/Sad Dog.wav | zuujis-cc0/opengameart-sound-effect-11 |
-| cat.mp3 | Cat meow | cat-purr-meow/cat_mewfood.wav | zuujis-cc0/opengameart-sound-effect-9 |
 | purr.mp3 | Cat purr | cat-purr-meow/cat_mewpurr.wav | zuujis-cc0/opengameart-sound-effect-9 |
-| cow.mp3 | Cow moo | baby-animals-sounds-pack/baby-animals_0/Moo.ogg | zuujis-cc0/opengameart-sound-effect-8 |
-| sheep.mp3 | Sheep baa | sheep-baa/sheep_baa.flac | zuujis-cc0/opengameart-sound-effect-9 |
 | goat.mp3 | Goat | baby-animals-sounds-pack/baby-animals_0/Bleat.ogg | zuujis-cc0/opengameart-sound-effect-8 |
 | horse.mp3 | Horse neigh | baby-animals-sounds-pack/baby-animals_0/Whinny.ogg | zuujis-cc0/opengameart-sound-effect-8 |
-| pig.mp3 | Pig squeal | baby-animals-sounds-pack/baby-animals_0/Squeal.ogg | zuujis-cc0/opengameart-sound-effect-8 |
 | chicks.mp3 | Baby chicks | baby-animals-sounds-pack/baby-animals_0/Peeps.ogg | zuujis-cc0/opengameart-sound-effect-8 |
 | trot.mp3 | Horse trotting | horse-trotting/Trot.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| gorilla.mp3 | Gorilla | gorilla-sounds/gorilla/ogg/gorilla_roar.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | bear.mp3 | Bear growl | bear-growls/bear/ogg/bear_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
-| penguin.mp3 | Penguin | penguin-sounds/penguin/ogg/penguin_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | seagull.mp3 | Seagull | solo-seagull-sound-effects/Seagull Ambient 1.wav | zuujis-cc0/opengameart-sound-effect-10 |
-| crow.mp3 | Crow caw | crow-caw/crow_caw.wav | zuujis-cc0/opengameart-sound-effect-10 |
-| frog.mp3 | Frog croak | frog-croaks/croak_01_0.mp3 | zuujis-cc0/opengameart-sound-effect |
-| birds.mp3 | Birds singing | forest-bird-sounds/forest_birds/Forest Birds/Forest Birds 1.wav | zuujis-cc0/opengameart-sound-effect-11 |
-| bug.mp3 | Buzzing bug | insect-sounds/insect/insect0.ogg | zuujis-cc0/opengameart-sound-effect-3 |
-| bat.mp3 | Bat squeak | bat-screeches/bat/ogg/bat_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | camel.mp3 | Camel groan | camel-groan/camel/ogg/camel_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
-| rat.mp3 | Squeaky rat | squeaky-rat/qubodupSqueakyRat/qubodupSqueakyRat/qubodupSqueakyRatAttack.ogg | zuujis-cc0/opengameart-sound-effect-11 |
 | roar.mp3 | Monster roar | big-scary-troll-sounds/troll-roars_0.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| howl.mp3 | Wolf howl | 80-cc0-creature-sfx/80-CC0-creature-SFX_0/howl.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| cough.mp3 | Cough cough | 80-cc0-creature-sfx/80-CC0-creature-SFX_0/cough_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | burp.mp3 | Big burp | 80-cc0-creature-sfx/80-CC0-creature-SFX_0/burp_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | fart.mp3 | Toot | sounds/lavender-cc0-sounds/BB_2HTC Samples Vol 4/Weird/2022-09-28 Two Prayers to the Wind Goddess - Farts.wav | Robj1925/free-sfx-library |
-| snore.mp3 | Snoring | 80-cc0-creture-sfx-2/80-CC0-creature-sfx-2/snore_02.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| sneeze.mp3 | Big sneeze | genuine-sneeze-sound/sneeze.flac | zuujis-cc0/opengameart-sound-effect-11 |
 | evil.mp3 | Evil laugh | evil-laugh/laugh-evil-1_0.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| laugh.mp3 | Laughing | do-you-remember-laughter/ogalaughter_2.ogg | zuujis-cc0/opengameart-sound-effect-11 |
 | aww.mp3 | Awww! | dog-o-sfx/dog-o-sfx/Dog-O SFX/awww.flac | zuujis-cc0/opengameart-sound-effect-3 |
 | raspberry.mp3 | Raspberry | dog-o-sfx/dog-o-sfx/Dog-O SFX/raspberry.flac | zuujis-cc0/opengameart-sound-effect-3 |
-| nomnom.mp3 | Nom nom | dog-o-sfx/dog-o-sfx/Dog-O SFX/nomnom.flac | zuujis-cc0/opengameart-sound-effect-3 |
 | crunch.mp3 | Crunch | 7-eating-crunches/crunch_-_tito/crunch.1.ogg | zuujis-cc0/opengameart-sound-effect-9 |
-| gulp.mp3 | Gulp | liquid-bottle-drink-set/qubodup-bottle-and-drink-sounds/qubodup-bottle-and-drink-sounds/swallow-01.flac | zuujis-cc0/opengameart-sound-effect-11 |
 | cheer.mp3 | Cheering | cheers-0/cheers_1.ogg | zuujis-cc0/opengameart-sound-effect-8 |
-| applause.mp3 | Applause | sounds/sfx-kit/celebration/celebration-applause-small.wav | Robj1925/free-sfx-library |
 | heartbeat.mp3 | Heartbeat | heartbeat-sounds/heartbeat_fast_0.wav | zuujis-cc0/opengameart-sound-effect-11 |
 | whistle.mp3 | Whistle | sounds/lavender-cc0-sounds/Micro Pack - Organic Wooshes/Whistle 1.wav | Robj1925/free-sfx-library |
 | doorbell.mp3 | Doorbell | doorbell/doorbell.wav | zuujis-cc0/opengameart-sound-effect-3 |
 | phone.mp3 | Old phone ring | crank-movie-telephone-ringtone/crank_ringtone.mp3 | zuujis-cc0/opengameart-sound-effect-9 |
-| tick.mp3 | Ticking clock | ticking-clock/ticking_clock.wav | zuujis-cc0/opengameart-sound-effect-12 |
-| alarm.mp3 | Alarm clock | sounds/sfx-kit/time/time-alarm.wav | Robj1925/free-sfx-library |
 | kettle.mp3 | Tea kettle | teapot-sounds/boiling.wav | zuujis-cc0/opengameart-sound-effect-6 |
 | microwave.mp3 | Microwave ding | sounds/soundkit/sfx/microwave-ding.wav | Robj1925/free-sfx-library |
 | register.mp3 | Cash register | sounds/soundkit/sfx/cash-register-closing.wav | Robj1925/free-sfx-library |
 | camera.mp3 | Camera click | sounds/soundkit/sfx/camera-shutter-click.wav | Robj1925/free-sfx-library |
 | typewriter.mp3 | Typewriter ding | sounds/soundkit/sfx/typewriter-ding.wav | Robj1925/free-sfx-library |
 | bikehorn.mp3 | Clown horn | bicycle-horn/bicycle-horn-1.wav | zuujis-cc0/opengameart-sound-effect-11 |
-| carhorn.mp3 | Car horn | car-sound-effects-pack-low-quality/car_sound_effects_pack/Car_Horn.ogg | zuujis-cc0/opengameart-sound-effect-8 |
-| engine.mp3 | Car starting | car-engine-start-01/generic_car_startengine.wav | zuujis-cc0/opengameart-sound-effect-10 |
-| heli.mp3 | Helicopter | helicopter-sfx/heli_0.ogg | zuujis-cc0/opengameart-sound-effect-9 |
-| train.mp3 | Train whistle | sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Vehicles/wav/TrainWhistle1.wav | Robj1925/free-sfx-library |
 | rocket.mp3 | Rocket launch | rocket-launch/launch/launch/launch.wav | zuujis-cc0/opengameart-sound-effect-12 |
 | foghorn.mp3 | Foghorn | foghorn-kinda-gross/foghorn_kinda_gross.mp3 | zuujis-cc0/opengameart-sound-effect-4 |
-| siren.mp3 | Siren | storm-siren/storm_3_siren.ogg | zuujis-cc0/opengameart-sound-effect-12 |
-| thunder.mp3 | Thunder | sounds/sfx-kit/cinematic-hits/cinematic-thunder-big.wav | Robj1925/free-sfx-library |
-| rain.mp3 | Rain | rain-loopable/Rain MP3/1.mp3 | zuujis-cc0/opengameart-sound-effect-11 |
 | splash.mp3 | Splash | 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/splash_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | slime.mp3 | Slime splat | 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/slime_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
 | bubbles.mp3 | Bubbles | 40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/bubble_01.ogg | zuujis-cc0/opengameart-sound-effect-10 |
-| shatter.mp3 | Glass shatter | ice-breakingshattering/IceShatters_0/IceShatters/LedasLuzta.ogg | zuujis-cc0/opengameart-sound-effect-11 |
 | boom.mp3 | Bomb boom | mix of "Explosion 4 - Sound effects Pack 2.flac" (sound-effects-pack-2), sfx-kit boom-drop-strong.wav and 50-cc0-sci-fi-sfx explosion_01.ogg | zuujis-cc0 OpenGameArt mirrors + Robj1925/free-sfx-library |
-| firework.mp3 | Firework bang | 25-cc0-bang-firework-sfx/25-CC0-bang-sfx/fw_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | cannon.mp3 | Cannon | 25-cc0-bang-firework-sfx/25-CC0-bang-sfx/cannon_01.ogg | zuujis-cc0/opengameart-sound-effect-9 |
 | cymbal.mp3 | Crash cymbal | sounds/soundkit/sfx/short-crash-cymbal.wav | Robj1925/free-sfx-library |
 | drumroll.mp3 | Drum roll | sounds/soundkit/sfx/snare-drumroll.wav | Robj1925/free-sfx-library |
@@ -95,3 +63,54 @@ The spoken lines (`v_*_f.mp3`, `v_*_m.mp3`, `w_winner_*`) were made for this gam
 | cowbell.mp3 | Cowbell | sounds/plopsnd/NS/Drum/55_Cowbell_1.wav | Robj1925/free-sfx-library |
 | ufo.mp3 | UFO beam | sci-fi-aliens-and-cows-pack/qubodup-sci-fi-cow-alien-soundpack/qubodup-sci-fi-cow-alien-soundpack/beam-wowow.wav | zuujis-cc0/opengameart-sound-effect-12 |
 | laser.mp3 | Laser | sci-fi-aliens-and-cows-pack/qubodup-sci-fi-cow-alien-soundpack/qubodup-sci-fi-cow-alien-soundpack/gun-piu.wav | zuujis-cc0/opengameart-sound-effect-12 |
+
+## Field recordings
+
+Real recordings shared on Freesound, found through the ESC-50 collection by Karol J. Piczak (github.com/karolpiczak/ESC-50). CC-BY ones need this credit. Each was trimmed, faded and level-matched.
+
+| File | Name | Recording | Link |
+|---|---|---|---|
+| dog.mp3 | Dog bark | Dog Bark 4.wav by esperri (CC0) | http://www.freesound.org/people/esperri/sounds/118964/ |
+| cat.mp3 | Cat meow | Cat.mp3 by telesik (CC-BY) | http://www.freesound.org/people/telesik/sounds/172639/ |
+| cow.mp3 | Cow moo | Distressed Mother Cow and Calves.wav by lolamadeus (CC0) | http://www.freesound.org/people/lolamadeus/sounds/194899/ |
+| sheep.mp3 | Sheep baa | 110419-000_sheep_bleating.wav by reinsamba (CC-BY) | http://www.freesound.org/people/reinsamba/sounds/119161/ |
+| pig.mp3 | Pig oink | Porsas r\xf6hkii ja kiljuu / A piglet oinking and squealling in the pen by YleArkisto (CC-BY) | http://www.freesound.org/people/YleArkisto/sounds/253084/ |
+| crow.mp3 | Crow caw | crow.wav by nigelcoop (CC0) | http://www.freesound.org/people/nigelcoop/sounds/75162/ |
+| frog.mp3 | Frog croak | sherman_frogs_spring_2007.mp3 by aguasonic (CC-BY) | http://www.freesound.org/people/aguasonic/sounds/52085/ |
+| birds.mp3 | Birds chirping | Song thrush (pevchiy drozd) by urupin (CC0) | http://www.freesound.org/people/urupin/sounds/122616/ |
+| bug.mp3 | Buzzing bug | Foley Small Fly.WAV by jamesrodavidson (CC0) | http://www.freesound.org/people/jamesrodavidson/sounds/195517/ |
+| cough.mp3 | Cough cough | coughing by Eelke (CC0) | http://www.freesound.org/people/Eelke/sounds/184871/ |
+| snore.mp3 | Snoring | Snores / Ronquidos by lebosqui (CC-BY) | http://www.freesound.org/people/lebosqui/sounds/151255/ |
+| sneeze.mp3 | Big sneeze | Sneeze.wav by transitking (CC0) | http://www.freesound.org/people/transitking/sounds/59324/ |
+| laugh.mp3 | Laughing | laugh5_woman.wav by sagetyrtle (CC0) | http://www.freesound.org/people/sagetyrtle/sounds/72695/ |
+| gulp.mp3 | Slurp | Fast food soda with ice, sip slurp straw.wav by MentalSanityOff (CC0) | http://www.freesound.org/people/MentalSanityOff/sounds/188191/ |
+| applause.mp3 | Applause | Clapping, Medium Audience, slow to fast.wav by issalcake (CC0) | http://www.freesound.org/people/issalcake/sounds/115920/ |
+| tick.mp3 | Ticking clock | delphis CLOCK FX LOOP 5.wav by delphidebrain (CC-BY) | http://www.freesound.org/people/delphidebrain/sounds/57163/ |
+| alarm.mp3 | Alarm clock | Clock.Windup.Bell.Antique.wav by jessepash (CC0) | http://www.freesound.org/people/jessepash/sounds/139958/ |
+| carhorn.mp3 | Car horn | MITSUBISHI IMIEV electric car HORN LONG.wav by jakobthiesen (CC-BY) | http://www.freesound.org/people/jakobthiesen/sounds/174840/ |
+| engine.mp3 | Car engine | Triumph start and idle.wav by lonemonk (CC-BY) | http://www.freesound.org/people/lonemonk/sounds/107228/ |
+| heli.mp3 | Helicopter | Small Helicopter Takes Off by senorstudy (CC0) | http://www.freesound.org/people/senorstudy/sounds/172649/ |
+| train.mp3 | Train going by | Train moving slowly (recorded between two cars) by avakas (CC0) | http://www.freesound.org/people/avakas/sounds/197121/ |
+| siren.mp3 | Siren | police2.wav by guitarguy1985 (CC0) | http://www.freesound.org/people/guitarguy1985/sounds/70938/ |
+| thunder.mp3 | Thunder | Vihar4.MP3 by csengeri (CC-BY) | http://www.freesound.org/people/csengeri/sounds/39443/ |
+| rain.mp3 | Rain | Silencyo_RAIN_NIGHT_Village_Drips_Courtyard.aif by silencyo (CC0) | http://www.freesound.org/people/silencyo/sounds/81731/ |
+| shatter.mp3 | Glass breaking | Window breaking.MP3 by m1a2t3z4 (CC0) | http://www.freesound.org/people/m1a2t3z4/sounds/112213/ |
+| firework.mp3 | Fireworks | Fireworks July 3, 2012 by daveincamas (CC0) | http://www.freesound.org/people/daveincamas/sounds/160563/ |
+| rooster.mp3 | Rooster crowing | Chickens.wav by ecfike (CC0) | http://www.freesound.org/people/ecfike/sounds/183487/ |
+| hen.mp3 | Chicken clucking | 20110503_clucking.04.wav by dobroide (CC-BY) | http://www.freesound.org/people/dobroide/sounds/120586/ |
+| baby.mp3 | Baby crying | 01 baby with hiccups.wav by PickleJones (CC0) | http://www.freesound.org/people/PickleJones/sounds/151079/ |
+| toilet.mp3 | Toilet flush | Toilet Flush.wav by tweeterdj (CC-BY) | http://www.freesound.org/people/tweeterdj/sounds/30214/ |
+| vacuum.mp3 | Vacuum cleaner | hoover.mp3 by winsx87 (CC0) | http://www.freesound.org/people/winsx87/sounds/152020/ |
+| knock.mp3 | Knock knock | knocking and throbing at a roomdoor by hintringer (CC0) | http://www.freesound.org/people/hintringer/sounds/250026/ |
+| creak.mp3 | Creaky door | door hinge squeak creak o,c.aiff by kyles (CC0) | http://www.freesound.org/people/kyles/sounds/51805/ |
+| steps.mp3 | Footsteps | Wet Footsteps in Small Shower Cabin.wav by RutgerMuller (CC0) | http://www.freesound.org/people/RutgerMuller/sounds/51147/ |
+| chainsaw.mp3 | Chainsaw | Chainsaw cutting through flesh by Audionautics (CC-BY) | http://www.freesound.org/people/Audionautics/sounds/171653/ |
+| typing.mp3 | Typing | Apple_Keyboard_2.wav by coldwellw (CC-BY) | http://www.freesound.org/people/coldwellw/sounds/172742/ |
+| can.mp3 | Opening a can | sodacanopen.wav by NoiseCollector (CC-BY) | http://www.freesound.org/people/NoiseCollector/sounds/41615/ |
+| pour.mp3 | Pouring water | WATER POURING MULTIPLE.mp3 by deankonidaris (CC-BY) | http://www.freesound.org/people/deankonidaris/sounds/102414/ |
+| bells.mp3 | Church bells | Angelus Bell.aif by Peaveycroquette (CC-BY) | http://www.freesound.org/people/Peaveycroquette/sounds/78381/ |
+| brush.mp3 | Brushing teeth | Brushing of the Teeth.wav by steviebones (CC0) | http://www.freesound.org/people/steviebones/sounds/144468/ |
+| saw.mp3 | Sawing wood | WoodSaw2.wav by Pingel (CC0) | http://www.freesound.org/people/Pingel/sounds/9887/ |
+| drip.mp3 | Water drip | Water_Drops.wav by kMoon (CC-BY) | http://www.freesound.org/people/kMoon/sounds/90797/ |
+| waves.mp3 | Ocean wave | beach_short02.flac by Aiyumi (CC-BY) | http://www.freesound.org/people/Aiyumi/sounds/187710/ |
+| crickets.mp3 | Crickets | barrage_of_crickets_chirping.wav by ianjuby (CC0) | http://www.freesound.org/people/ianjuby/sounds/134802/ |

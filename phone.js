@@ -1,7 +1,8 @@
 // Phone / player screen: join with a room code, then answer, draw and vote.
-import { connect } from './net.js?v=20261222a';
-import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261222a';
-import { GAMES, TROPHY } from './games.js?v=20261222a';
+import { showRules } from './rules.js?v=20261222b';
+import { connect } from './net.js?v=20261222b';
+import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261222b';
+import { GAMES, TROPHY } from './games.js?v=20261222b';
 
 const KEY = 'gn-join';
 let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';
@@ -116,15 +117,16 @@ function playersRow() {
 function renderTop() {
   const t = $('#topinfo'); if (!t || !P[me]) return;
   const p = P[me], pts = myPoints(), bump = lastPts >= 0 && pts > lastPts;
-  t.innerHTML = `${avatar(p)}<span class="who"><span class="tn">${esc(p.name)}</span>${pts ? `<span class="tp${bump ? ' bump' : ''}">${pts.toLocaleString()} pts</span>` : `<span class="tl">Ready to play</span>`}</span><button class="leave" id="leave" type="button">Leave</button>`;
+  t.innerHTML = `${avatar(p)}<span class="who"><span class="tn">${esc(p.name)}</span>${pts ? `<span class="tp${bump ? ' bump' : ''}">${pts.toLocaleString()} pts</span>` : `<span class="tl">Ready to play</span>`}</span><button class="leave howp" id="howp" type="button" aria-label="How to play">?</button><button class="leave" id="leave" type="button">Leave</button>`;
   lastPts = pts;
+  $('#howp').onclick = () => showRules(GAMES, S && GAMES[S.game] ? S.game : '');
   $('#leave').onclick = e => { const b = e.currentTarget; if (b.dataset.arm) { net.update(room('players/' + me), { online: false }); leave(''); } else { b.dataset.arm = 1; b.textContent = 'Tap again'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = 'Leave'; } }, 3000); } };
   const pl = $('#ppl'); if (pl) pl.innerHTML = playersRow();
 }
 
 function lobbyView() {
   const p = P[me] || {};
-  return `<div class="wait lobbyw"><div class="meav" style="--pc:${esc(p.color || '#45c6bf')}">${avatar(p, 'lg')}</div><h2>You're in!</h2><p>Watch the TV. The game starts soon.</p><div class="chips"><span class="chip">Room <b>${esc(code)}</b></span></div><div class="ppl" id="ppl">${playersRow()}</div></div>`;
+  return `<div class="wait lobbyw"><div class="meav" style="--pc:${esc(p.color || '#45c6bf')}">${avatar(p, 'lg')}</div><h2>You're in!</h2><p>Watch the TV. The game starts soon.</p><div class="chips"><span class="chip">Room <b>${esc(code)}</b></span></div><div class="ppl" id="ppl">${playersRow()}</div><button type="button" class="ghost howl" id="howl">Learn how to play a game</button></div>`;
 }
 function finalView() {
   const sc = obj(S.view && S.view.scores), rows = Object.entries(sc).sort((a, b) => b[1] - a[1]);
@@ -164,6 +166,7 @@ function submit(v) {
 }
 function bind() {
   const g = GAMES[S.game];
+  if ($('#howl')) $('#howl').onclick = () => showRules(GAMES);
   for (const b of $$('[data-choice]')) b.onclick = () => { if (!b.disabled) submit({ a: +b.dataset.choice, t: net.now() }); };
   // (from Pinewood Spin) helpers: ask the TV for a 50/50, or read the question aloud on this phone
   const fb = $('[data-fifty]');
