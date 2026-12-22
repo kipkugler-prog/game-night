@@ -12,31 +12,31 @@ if (typeof document !== 'undefined') ['pointerdown', 'keydown', 'touchstart'].fo
 
 // id, name, emoji, length in seconds
 const DEF = [
-  ["v_winner", "\"Winner!\"", "🏆", 1.38],
-  ["v_youwin", "\"You win!\"", "🥇", 1.02],
-  ["v_youlose", "\"You lose!\"", "👎", 1.36],
-  ["v_loser", "\"Loser!\"", "😜", 1.38],
-  ["v_congrats", "\"Congratulations!\"", "🎊", 1.31],
-  ["v_flawless", "\"Flawless victory!\"", "💯", 1.8],
-  ["v_gameover", "\"Game over!\"", "☠️", 1.38],
-  ["v_tie", "\"It's a tie!\"", "🤝", 1.33],
-  ["v_fight", "\"Fight!\"", "🥊", 0.86],
-  ["v_prepare", "\"Prepare yourself!\"", "😤", 1.62],
-  ["v_suddendeath", "\"Sudden death!\"", "⚡", 1.46],
-  ["v_finalround", "\"Final round!\"", "🔔", 1.65],
-  ["v_combo", "\"Combo breaker!\"", "🔨", 1.57],
-  ["v_hurry", "\"Hurry up!\"", "🏃", 0.71],
-  ["v_correct", "\"Correct!\"", "✅", 0.63],
-  ["v_wrong", "\"Wrong!\"", "❌", 0.71],
-  ["v_highscore", "\"New high score!\"", "📈", 1.12],
-  ["v_levelup", "\"Level up!\"", "⬆️", 0.81],
-  ["v_missionfailed", "\"Mission failed!\"", "🫡", 1.12],
-  ["v_fireinthehole", "\"Fire in the hole!\"", "🧨", 1.33],
-  ["v_lookout", "\"Look out!\"", "👀", 0.65],
-  ["v_getdown", "\"Get down!\"", "🙇", 0.86],
-  ["v_medic", "\"Medic!\"", "🩹", 0.65],
-  ["v_goGoGo", "\"Go go go!\"", "🏁", 0.99],
-  ["v_ready", "\"Ready?\"", "🤔", 1.02],
+  ["v_winner", "\"Winner!\"", "🏆", 0.64],
+  ["v_youwin", "\"You win!\"", "🥇", 0.64],
+  ["v_youlose", "\"You lose!\"", "👎", 0.85],
+  ["v_loser", "\"Loser!\"", "😜", 0.64],
+  ["v_congrats", "\"Congratulations!\"", "🎊", 1.45],
+  ["v_flawless", "\"Flawless victory!\"", "💯", 1.07],
+  ["v_gameover", "\"Game over!\"", "☠️", 0.88],
+  ["v_tie", "\"It's a tie!\"", "🤝", 0.82],
+  ["v_fight", "\"Fight!\"", "🥊", 0.62],
+  ["v_prepare", "\"Prepare yourself!\"", "😤", 1.06],
+  ["v_suddendeath", "\"Sudden death!\"", "⚡", 0.90],
+  ["v_finalround", "\"Final round!\"", "🔔", 0.95],
+  ["v_combo", "\"Combo breaker!\"", "🔨", 1.18],
+  ["v_hurry", "\"Hurry up!\"", "🏃", 0.74],
+  ["v_correct", "\"Correct!\"", "✅", 0.74],
+  ["v_wrong", "\"Wrong!\"", "❌", 0.61],
+  ["v_highscore", "\"New high score!\"", "📈", 1.07],
+  ["v_levelup", "\"Level up!\"", "⬆️", 0.76],
+  ["v_missionfailed", "\"Mission failed!\"", "🫡", 1.14],
+  ["v_fireinthehole", "\"Fire in the hole!\"", "🧨", 1.01],
+  ["v_lookout", "\"Look out!\"", "👀", 0.78],
+  ["v_getdown", "\"Get down!\"", "🙇", 0.75],
+  ["v_medic", "\"Medic!\"", "🩹", 0.63],
+  ["v_goGoGo", "\"Go go go!\"", "🏁", 1.10],
+  ["v_ready", "\"Ready?\"", "🤔", 0.73],
   ["dog", "Dog bark", "🐶", 2.04],
   ["puppy", "Sad puppy", "🥺", 2.53],
   ["cat", "Cat meow", "🐱", 1.1],
@@ -125,22 +125,30 @@ const DEF = [
   ["ufo", "UFO beam", "🛸", 2.53],
   ["laser", "Laser", "🔫", 0.47]
 ];
-const BY = Object.fromEntries(DEF.map(d => [d[0], d]));
+// lines the TV says by itself (never dealt to a player's hand)
+const EXTRA = [["w_winner", "\"We have a winner!\"", "🏆", 1.01]];
+const BY = Object.fromEntries(DEF.concat(EXTRA).map(d => [d[0], d]));
 export const SOUNDS = DEF.map(([id, name, emoji, len]) => ({ id, name, emoji, len }));
 export const soundName = id => (BY[id] ? BY[id][1] : id);
 export const soundEmoji = id => (BY[id] ? BY[id][2] : '🔊');
-const V = '20261220g', bufs = {}, loading = {};
-export function load(id) {
-  const c = ac(); if (!c || !BY[id]) return Promise.resolve(null);
-  if (bufs[id]) return Promise.resolve(bufs[id]);
-  return loading[id] || (loading[id] = fetch(`sfx/${id}.mp3?v=${V}`).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).then(b => (bufs[id] = b)).catch(() => { delete loading[id]; return null; }));
+const V = '20261222a', bufs = {}, loading = {};
+// spoken lines (v_ and w_) are recorded by a woman (_f) and a man (_m); they take turns, so it's never the same voice twice in a row
+const spoken = id => /^[vw]_/.test(id);
+let lastVoice = Math.random() < .5 ? 'f' : 'm';
+const nextVoice = () => (lastVoice = lastVoice === 'f' ? 'm' : 'f');
+function loadFile(f) {
+  const c = ac(); if (!c) return Promise.resolve(null);
+  if (bufs[f]) return Promise.resolve(bufs[f]);
+  return loading[f] || (loading[f] = fetch(`sfx/${f}.mp3?v=${V}`).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).then(b => (bufs[f] = b)).catch(() => { delete loading[f]; return null; }));
 }
+export function load(id) { if (!BY[id]) return Promise.resolve(null); return spoken(id) ? Promise.all([loadFile(id + '_f'), loadFile(id + '_m')]) : loadFile(id); }
 export function preloadAll() { for (const id of Object.keys(BY)) load(id); }
 // play a sound after delay seconds; returns its length
 export function play(id, delay = 0, vol = .9) {
   const c = ac(); if (!c || !BY[id]) return 0;
+  const f = spoken(id) ? `${id}_${nextVoice()}` : id;
   const go = b => { if (!b) return; const s = c.createBufferSource(), g = c.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(c.destination); s.start(c.currentTime + Math.max(0, delay)); };
-  if (bufs[id]) go(bufs[id]); else { const t0 = Date.now(); load(id).then(b => { delay = Math.max(0, delay - (Date.now() - t0) / 1000); go(b); }); }
+  if (bufs[f]) go(bufs[f]); else { const t0 = Date.now(); loadFile(f).then(b => { delay = Math.max(0, delay - (Date.now() - t0) / 1000); go(b); }); }
   return BY[id][3];
 }
 export function playPair(a, b, delay = 0) { const la = play(a, delay); play(b, delay + la + .25); return la + .25 + ((BY[b] || [])[3] || 0); }

@@ -1,8 +1,9 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261220g';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261220g';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261220g';
+import { CARD_GAMES } from './cardgames.js?v=20261222a';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261222a';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261222a';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261222a';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1295,7 +1296,7 @@ const truths = {
 
 // ---------- Sound Mash ----------
 // A judge picks a funny prompt. Everyone else picks two sounds from their hand to match it.
-// The TV plays every pair, then the judge picks the best one. Sounds are made in sounds.js (no files).
+// The TV plays every pair, then the judge picks the best one. Sounds are in sfx/ (see sounds.js).
 const MASH_PROMPTS = ['A robot learning to dance', 'Grandpa’s car on a cold morning', 'What a cat dreams about', 'A sneaky ninja who keeps tripping', 'The first day of school for a dinosaur', 'A superhero landing badly', 'What happens when you open the fridge at midnight', 'A wizard’s spell going wrong', 'The world’s worst magic trick', 'An alien ordering pizza', 'Dad trying to fix the sink', 'A snowman melting in slow motion', 'A pirate finding treasure', 'Santa getting stuck in the chimney', 'A baby’s first steps', 'A spaceship running out of gas', 'Mom finding the cookie jar empty', 'A chicken crossing a very busy road', 'A ghost who is scared of people', 'A goldfish’s exciting day', 'The dog after the vet', 'A princess sneezing', 'Your stomach during church', 'A race car that only goes backwards', 'Someone stepping on a LEGO', 'The world’s loudest library', 'A frog winning a talent show', 'Waking up on Christmas morning', 'The microwave popcorn is almost done', 'A ballerina elephant', 'A haunted video game', 'A monster under the bed who is very polite', 'A grandma on a skateboard', 'The last cookie on the plate', 'A volcano with hiccups', 'A sleepover at midnight', 'The teacher just left the room', 'A knight in squeaky armor', 'A bird learning to fly', 'A cowboy riding a tiny horse', 'A shark at the dentist', 'Morning in a house with 12 kids', 'The wifi just went out', 'A bee who lost its buzz', 'A really dramatic sneeze', 'A turtle in a race', 'What penguins do when nobody is watching', 'The family road trip, hour six', 'A genie popping out of a lamp', 'An octopus playing the drums', 'A cow learning to skateboard', 'Brushing a dragon’s teeth', 'The vacuum cleaner wakes up', 'A dog seeing snow for the first time', 'Grandma’s secret dance move', 'A rocket made of spaghetti', 'The bathtub drain at night', 'Opening a jar that won’t open', 'A dinosaur sneezing', 'Trying to be quiet at a sleepover', 'A clumsy waiter with too many plates', 'The world’s slowest race', 'A robot falling in love', 'A haunted refrigerator', 'Your little brother’s band practice', 'A mouse in a fancy restaurant', 'Opening presents too fast', 'A wizard with the hiccups', 'The fish tank at midnight', 'A baby elephant’s first bath', 'A spaceship landing in the backyard', 'Dad’s alarm clock', 'A cat chasing a laser', 'A burp in a quiet church', 'A kangaroo on a trampoline', 'Riding the world’s bumpiest bus', 'A squirrel stealing a whole pizza', 'A sneaky snack at bedtime', 'The tooth fairy dropping your tooth', 'A really bad haircut', 'A dog that thinks it’s a cat', 'A ghost trying to tell a joke', 'A volcano at a birthday party', 'Grandpa’s old car starting up', 'A pirate with a cold', 'A monster making breakfast', 'Making a smoothie with no lid', 'The first snowball fight of the year', 'A chicken laying a golden egg', 'The loudest sneeze in history', 'A snail’s big adventure', 'Stepping in a puddle in new shoes', 'Bath time for a very dirty dog', 'A tiny dragon learning to roar', 'A knight losing a sword fight', 'The time machine is broken', 'Mom stepped on a toy', 'Waking up a bear', 'A wobbly tooth finally comes out', 'The last day of summer'];
 const mash = {
   id: 'mash', name: 'Sound Mash', color: '#f06d2f',
@@ -1333,7 +1334,7 @@ const mash = {
   next(H) {
     const S = H.S, g = S.g; this.fix(g);
     if (S.phase === 'pick') {
-      const judge = S.view.judge, v = obj(H.inputs[judge]), prompt = S.view.choices[v.a === 1 ? 1 : 0];
+      const judge = S.view.judge, v = obj(H.inputs[judge]), prompt = S.view.choices[v.a === 0 || v.a === 1 ? v.a : Math.floor(Math.random() * 2)]; // no pick in time: a random one
       const players = others(H, judge); for (const u of players) this.deal(g, u);
       return H.phase('make', { dur: 50, expect: players, view: { judge, prompt, n: S.view.n, of: S.view.of } });
     }
@@ -1342,6 +1343,11 @@ const mash = {
       for (const [u, v0] of Object.entries(obj(H.inputs))) {
         const s = arr(obj(v0).s), hand = arr(g.hands[u]);
         if (s.length === 2 && s[0] !== s[1] && s.every(x => hand.includes(x))) { subs.push({ u, s }); g.hands[u] = hand.filter(x => !s.includes(x)); }
+      }
+      // anyone who didn't pick in time gets two random sounds from their own hand
+      for (const u of Object.keys(obj(S.expect))) {
+        const hand = arr(g.hands[u]); if (subs.some(x => x.u === u) || hand.length < 2 || !H.P[u] || H.P[u].online === false) continue;
+        const s = shuffle(hand).slice(0, 2); subs.push({ u, s }); g.hands[u] = hand.filter(x => !s.includes(x));
       }
       g.subs = shuffle(subs);
       if (!g.subs.length) return H.phase('reveal', { auto: 6, view: { ...S.view, subs: [], win: -1, none: 1 } });
@@ -1359,13 +1365,24 @@ const mash = {
       g.i++;
       const top = Math.max(0, ...Object.values(g.tro));
       if ((g.win && top >= g.win) || (!g.win && g.i >= g.order.length) || g.i >= g.order.length * 8) {
-        const best = Object.keys(g.tro).filter(u => g.tro[u] === top);
-        H.finish(); if (best.length) H.S.view.champ = best.length > 1 ? `A tie! ${best.map(u => nameOf(H.P, u)).join(' & ')} have ${top} trophies each` : `${nameOf(H.P, best[0])} wins with ${top} ${top === 1 ? 'trophy' : 'trophies'}!`;
+        this.finale(H);
         return;
       }
       return this.pick(H);
     }
     if (S.phase === 'scores') return this.pick(H);
+  },
+  // the end of the game: a clear winner (or a tie) is said out loud on the TV
+  finale(H) {
+    const t = obj(H.S.g.tro), top = Math.max(0, ...Object.values(t)), best = Object.keys(t).filter(u => t[u] === top && top);
+    H.finish(); H.S.view.kick = best.length === 1 ? 'We have a winner!' : best.length ? 'It’s a tie!' : '';
+    if (best.length) H.S.view.champ = best.length > 1 ? `${best.map(u => nameOf(H.P, u)).join(' & ')} have ${pTrophies(top)} each` : `${nameOf(H.P, best[0])} wins with ${pTrophies(top)}!`;
+  },
+  end(H) { this.finale(H); },
+  onFinal(S) {
+    mashShown = S.key; const k = obj(S.view).kick; if (!k) return;
+    const roll = play('drumroll', .3, .55); const said = play(k[0] === 'W' ? 'w_winner' : 'v_tie', roll + .4, 1);
+    play('cheer', roll + .4 + said + .1, .8);
   },
   troTV(g, P, tro) {
     const t = obj(tro), us = arr(g.order).slice().sort((a, b) => (t[b] || 0) - (t[a] || 0));
@@ -1378,7 +1395,7 @@ const mash = {
     preloadAll();
     const v = S.view, g = S.g || {};
     if (S.phase === 'pick') return `<div class="center">${kicker(`Sound Mash · round ${v.n}${v.of ? ` of ${v.of}` : ''}${g.win ? ` · first to ${g.win} 🏆` : ''}`)}<div class="ttwho">${avatar(P[v.judge], 'lg')}${big(`${nameOf(P, v.judge)} is the judge!`, 'huge')}</div><p class="sub">${esc(nameOf(P, v.judge))}, pick a prompt on your phone.</p></div>`;
-    if (S.phase === 'make') return `<div class="center">${kicker(`Judge: ${nameOf(P, v.judge)}`)}${big(v.prompt, 'huge')}<p class="sub">Everyone else: pick two sounds that fit. Tap a sound on your phone to hear it first.</p></div>`;
+    if (S.phase === 'make') return `<div class="center">${kicker(`Judge: ${nameOf(P, v.judge)}`)}${big(v.prompt, 'huge')}<p class="sub">Everyone else: pick two sounds that fit. Tap a sound on your phone to hear it first. If time runs out, you get two random ones!</p></div>`;
     if (S.phase === 'play' || S.phase === 'judge') {
       if (S.phase === 'play' && mashShown !== S.key) { mashShown = S.key; setTimeout(() => mashShow(arr(v.subs)), 700); }
       return `${kicker(S.phase === 'play' ? 'Listen!' : `${nameOf(P, v.judge)}, pick the best one on your phone`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P)).join('')}</ol>${S.phase === 'judge' ? '<button class="ghost say" id="mashagain">Play them again</button>' : ''}`;
@@ -1386,7 +1403,7 @@ const mash = {
     if (S.phase === 'reveal') {
       if (v.none) return `<div class="center">${big('Nobody picked sounds!', 'huge')}<p class="sub">On to the next round.</p></div>`;
       const w = arr(v.subs)[v.win];
-      if (w && mashShown !== S.key) { mashShown = S.key; setTimeout(() => playPair(w.s[0], w.s[1]), 500); }
+      if (w && mashShown !== S.key) { const k = mashShown = S.key; setTimeout(() => { if (mashShown === k) playPair(w.s[0], w.s[1]); }, 500); }
       return `${kicker(v.auto ? 'The judge didn’t pick, so the computer did' : `${nameOf(P, v.judge)} picked`)}${big(v.prompt, 'small')}<ol class="mpairs">${arr(v.subs).map((x, i) => this.pairHTML(x, i, P, { win: v.win, show: true })).join('')}</ol>${w ? `<p class="sub">${esc(nameOf(P, w.u))} gets a trophy! 🏆</p>` : ''}${this.troTV(g, P, v.tro || g.tro)}`;
     }
     if (S.phase === 'scores') return rankTV(g.scores, P, 'Leaderboard');
@@ -1433,6 +1450,7 @@ const mash = {
   }
 };
 let mashShown = '';
+const pTrophies = n => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
 // the TV plays each pair in turn and lights up its row
 function mashShow(subs) {
   let t = 0;
@@ -1527,8 +1545,8 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, match, heaps, eights, fish, dots, four, hang };
-export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang'];
+export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
+export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
 
 // ---------- Robot players ----------
 // When someone plays alone (or there are too few people), the TV adds robot players.

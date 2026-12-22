@@ -379,3 +379,24 @@ body.phone:has(#jf) .hostlink{display:flex}
 .mmphone button.hcard{cursor:pointer;padding:0}
 .mmphone button.hcard:active{transform:scale(.94)}
 .mpick .mnew{font-size:11px;font-weight:800;letter-spacing:.06em;background:#ffd23f;color:#3a2a2a;border-radius:6px;padding:1px 5px}
+
+/* ---------- Card games on the phone ---------- */
+.cgp{display:grid;gap:10px;padding-bottom:18px}.cgp.busy{opacity:.72}
+.cgp h2{margin:2px 0 0;font:600 25px/1.15 var(--fd);text-align:center}
+.cgp p{margin:0;text-align:center;font-weight:700}.cgp .phint{color:var(--gold)}.cgp .psmall{font-size:14px;opacity:.88}
+.cgp .cgerr{position:sticky;bottom:8px;z-index:5;padding:10px 14px;border-radius:14px;background:#fffdf8;color:#a3202f;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.cgp .pcb{touch-action:manipulation}.cgp .pcb .pcd{--w:clamp(44px,13.2vw,58px)}
+.cgp .cgpile .pcd{--w:64px}.cgmid.big .pcd{--w:130px}
+.cgp-spades .cgpile .pcd{--w:56px}.cgp-spades .cgmid{gap:10px;min-height:104px;align-items:center}
+.cgrow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.cgb{min-height:50px;padding:0 20px;border:0;border-radius:14px;justify-self:center;background:#fffdf8;color:#1d2a24;font:600 18px var(--fd);box-shadow:0 4px 0 #c9d2cb}
+.cgb.go{background:var(--pop);color:var(--popInk);box-shadow:0 4px 0 var(--popEdge)}.cgb.huge{min-height:88px;width:100%;font-size:34px}
+.cgb:disabled{opacity:.42;box-shadow:none}
+.cgp .cggolf .pcd{--w:min(23vw,92px)}
+.cgbids{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cgbids button{min-height:50px;border:0;border-radius:12px;background:#fffdf8;color:#1d2a24;font:600 20px var(--fd)}.cgbids .tip{background:var(--gold)}
+.cgp .cgline{font-size:clamp(10px,3.3vw,17px);gap:1.5px;padding:4px}.cgline.tap>span{opacity:.45}.cgline.tap .ok{box-shadow:inset 0 0 0 3px #17a04a;background:#d9ffe6}
+.hfmine{display:grid;gap:10px;padding:12px;border-radius:18px;background:var(--glass)}.hfmine .cgmelds{justify-content:center;font-size:17px;gap:12px}
+.hfmine button{padding:0;border:0;background:none;color:inherit;font:inherit}
+.vhand .pcb .pcd{--w:min(17vw,80px)}.vhand .phand{flex-wrap:nowrap;gap:5px;touch-action:none}
+.pbody:has(.cgp){animation:none!important}

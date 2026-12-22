@@ -1,7 +1,7 @@
 // Phone / player screen: join with a room code, then answer, draw and vote.
-import { connect } from './net.js?v=20261220g';
-import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261220g';
-import { GAMES, TROPHY } from './games.js?v=20261220g';
+import { connect } from './net.js?v=20261222a';
+import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261222a';
+import { GAMES, TROPHY } from './games.js?v=20261222a';
 
 const KEY = 'gn-join';
 let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';
@@ -194,7 +194,7 @@ function bind() {
   }
   if ($('#pad')) setupPad();
   // send: for real-time games, an action that doesn't lock the phone (each one gets a fresh stamp so the TV sees it)
-  if (g && g.bindPhone && S.phase !== 'final') g.bindPhone({ root: app, submit, S, me, send: v => net.set(room(`inputs/${S.key}/${me}`), { ...v, q: Date.now() + Math.random() }), rerender: () => { shown = ''; render(); } });
+  if (g && g.bindPhone && S.phase !== 'final') g.bindPhone({ root: app, submit, S, me, P, mine, send: v => net.set(room(`inputs/${S.key}/${me}`), { ...v, q: Date.now() + Math.random() }), rerender: () => { shown = ''; render(); } });
 }
 function clock() {
   const t = $('#ptimer'); if (!t || !S) return;

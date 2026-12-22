@@ -1,8 +1,8 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { connect } from './net.js?v=20261220g';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261220g';
-import { ART as PICS } from './cardart.js?v=20261220g';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261220g';
+import { connect } from './net.js?v=20261222a';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261222a';
+import { ART as PICS } from './cardart.js?v=20261222a';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261222a';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -23,6 +23,12 @@ const ICON = {
   fish: '<path d="M3 12c3-5 9-6 13-2l4-3v10l-4-3c-4 4-10 3-13-2z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>',
   dots: '<circle cx="5" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="19" cy="5" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/><circle cx="19" cy="19" r="1.4" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
   four: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.8"/><circle cx="16" cy="9" r="1.8"/><circle cx="8" cy="15" r="1.8"/><circle cx="12" cy="15" r="1.8"/><circle cx="16" cy="15" r="1.8"/>',
+  handfoot: '<path d="M7 13V6.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V5.5a1.5 1.5 0 0 1 3 0V13V9a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1c-3 0-4.5-1.5-6-4l-2.5-4.2a1.5 1.5 0 0 1 2.6-1.5z"/>',
+  spades: '<path d="M12 3C9.5 7.5 4 10 4 14.2a4 4 0 0 0 7 2.6L9.8 21h4.400L13 16.8a4 4 0 0 0 7-2.6C20 10 14.5 7.5 12 3z" fill="currentColor"/>',
+  golf: '<path d="M8 20.5V3l10 4-10 4"/><path d="M4 20.5h12"/><circle cx="19" cy="19" r="1.8"/>',
+  war: '<path d="M4 4l11 11M20 4 9 15M13 17l4-4M7 13l4 4M16.5 16.5 20 20M7.5 16.5 4 20"/>',
+  lineup: '<circle cx="4.5" cy="19.5" r="2"/><circle cx="9.5" cy="14.5" r="2"/><circle cx="14.5" cy="9.5" r="2"/><circle cx="19.5" cy="4.5" r="2"/>',
+  speed: '<path d="M13.5 2.5 5 13.5h6l-1.5 8L18.5 10h-6z"/>',
   survey: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5h6v2.5H9zM8.5 10.5l1.5 1.5 3-3M8.5 16l1.5 1.5 3-3M15 11h.1M15 16.5h.1"/>',
   mash: '<path d="M4 9v6h3l4 4V5L7 9H4z"/><path d="M15 9.5a3.5 3.5 0 010 5M17.5 7a7 7 0 010 10"/>',
   truths: '<path d="M4 6.5l2 2 3.5-3.5M4 13.5l2 2 3.5-3.5M4.5 18.5l4 4M8.5 18.5l-4 4M12.5 7h8M12.5 14h8M12.5 20.5h8"/>',
@@ -47,7 +53,13 @@ const CARD = {
   hang: { tag: 'Everyone guesses letters at once', need: 'All play' },
   survey: { tag: 'Quiz each other on a quick survey', need: '2+ players' },
   truths: { tag: 'Spot everyone’s lie', need: '3+ players' },
-  mash: { tag: 'Pick two silly sounds that fit', need: '3+ players' }
+  mash: { tag: 'Pick two silly sounds that fit', need: '3+ players' },
+  handfoot: { tag: 'Build books of seven with a partner', need: '1–6 players' },
+  spades: { tag: 'Bid your tricks, then win them', need: '1–4 players' },
+  golf: { tag: 'Swap and match. Lowest score wins', need: '1–8 players' },
+  war: { tag: 'Everyone flips. High card takes all', need: '1–10 players' },
+  lineup: { tag: 'Five chips in a row, in teams', need: '1–12 players' },
+  speed: { tag: 'No turns. One higher or one lower', need: 'All at once' }
 };
 const SHORTLABEL = { 'Drawings to judge': 'Drawings', Difficulty: 'Level', Questions: 'How many' };
 const svgIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ''}</svg>`;
@@ -199,7 +211,7 @@ function onInputs() {
     if (changed) commit();
     return;
   }
-  if (S.expect) { const ex = expectedOnline(); if (ex.length && ex.every(u => INPUTS[u])) { const k = S.key; setTimeout(() => { if (S.key === k) advance(); }, 800); } }
+  if (S.expect) { const ex = expectedOnline(); if (ex.length && ex.every(u => INPUTS[u])) { const k = S.key; setTimeout(() => { if (S.key === k) advance(); }, gm && gm.quick ? 60 : 800); } }
 }
 function onPlayers() {
   if (S.game === 'lobby') renderLobbyParts(); else renderProgress();
@@ -211,6 +223,7 @@ function tick() {
   if (S.deadline && S.dur) { const ms = Math.max(0, S.deadline - net.now()), s = Math.ceil(ms / 1000); t.textContent = s; t.hidden = false; t.classList.toggle('low', s <= 5); t.style.setProperty('--p', Math.min(1, ms / (S.dur * 1000)).toFixed(3)); }
   else t.hidden = true;
   if (S.deadline && net.now() >= S.deadline) advance();
+  const gm = GAMES[S.game]; if (gm && gm.onTick && gm.onTick(H)) commit();
 }
 
 // ---------- rendering ----------
@@ -232,8 +245,8 @@ function render() {
   if (S.phase === 'final') {
     const g = GAMES[S.game], scores = obj(S.view && S.view.scores), won = Object.values(scores).some(v => v > 0);
     const confetti = won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 7) * .22}s;--r:${(i * 53) % 360}deg;--c:${['#ffd23f', '#45c6bf', '#ff7aa8', '#ffffff', '#ffa94d', '#b9a3ff'][i % 6]}"></i>`).join('')}</div>` : '';
-    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick">${esc(g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}<button class="go big" id="tolobby">Back to the game menu</button></div></div>`;
-    $('#tolobby').onclick = toLobby; renderProgress(); return;
+    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick${S.view && S.view.kick ? ' won' : ''}">${esc((S.view && S.view.kick) || g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}<button class="go big" id="tolobby">Back to the game menu</button></div></div>`;
+    $('#tolobby').onclick = toLobby; renderProgress(); if (g.onFinal) g.onFinal(S); return;
   }
   $('#stage').innerHTML = `<div class="anim${again ? ' still' : ''}" data-phase="${esc(S.phase)}" style="--gc:${game.color}">${game.tv(S, P) || ''}</div>`;
   after(); renderProgress();
@@ -301,7 +314,8 @@ function renderLobby() {
 // the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
 const MENU = [
   { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'hang'] },
-  { name: 'Cards & more', c: '#1d8a86', ids: ['match', 'heaps', 'idea', 'eights', 'fish', 'dots', 'four'] }
+  { name: 'Card games', c: '#7a4aa8', ids: ['handfoot', 'spades', 'eights', 'fish', 'golf', 'war', 'lineup', 'speed'] },
+  { name: 'More games', c: '#1d8a86', ids: ['match', 'heaps', 'idea', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {
@@ -360,7 +374,7 @@ $('#stage').addEventListener('click', e => {
 $('#next').onclick = () => { if (S.game !== 'lobby') { advancing = ''; advance(); } };
 $('#end').onclick = e => {
   const b = e.currentTarget;
-  if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'End game'; if (S.g && S.g.scores) H.finish(); else S.phase = 'final'; commit(); }
+  if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'End game'; if (GAMES[S.game].end) GAMES[S.game].end(H); else if (S.g && S.g.scores) H.finish(); else S.phase = 'final'; commit(); }
   else { b.dataset.arm = '1'; b.textContent = 'Tap again to end'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'End game'; }, 3000); }
 };
 $('#newroom').onclick = e => {
