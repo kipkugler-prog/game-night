@@ -19,6 +19,7 @@ const ICON = {
   idea: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
   doodle: '<path d="M4 20l1.2-4.6L16.4 4.2a2.2 2.2 0 0 1 3.1 0l.3.3a2.2 2.2 0 0 1 0 3.1L8.6 18.8z"/><path d="M14.5 6l3.5 3.5"/>',
   sketch: '<rect x="3" y="3.5" width="18" height="13" rx="2"/><path d="M7 13c2-4 4-4 5-1s3 2 5-3"/><path d="M10 20.5h4M12 16.5v4"/>',
+  symbol: '<path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 15.9l-5.2 2.7 1-5.8L3.5 8.7l5.9-.9z"/><path d="M12 19v2.5"/>',
   fibs: '<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M8.5 11h7M8.5 15.5h2.5M13.5 15.5h2"/>',
   quip: '<path d="M3.5 5h11v7.5h-6l-3.5 3v-3H3.5z"/><path d="M17 8.5h3.5v7.5H19v3l-3.5-3h-5v-1.5"/>',
   eights: '<rect x="4" y="3" width="12" height="17" rx="2"/><path d="M8 20.5l9.5 1 1.5-15-3-.3"/><circle cx="10" cy="9" r="2"/><circle cx="10" cy="14" r="2.4"/>',
@@ -46,6 +47,7 @@ const CARD = {
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
   sketch: { tag: 'One draws, everyone guesses', need: '2+ players' },
+  symbol: { tag: 'Flags, signs, music marks and more', need: 'All play' },
   piles: { tag: 'Take over the castle', need: 'Take turns' },
   match: { tag: 'Find the pairs, pick a picture style', need: 'Take turns' },
   heaps: { tag: 'A race, no turns. Pick a picture style', need: 'All at once' },
@@ -319,7 +321,7 @@ function renderLobby() {
 const MENU = [
   { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch'] },
   { name: 'Card games', c: '#7a4aa8', ids: ['handfoot', 'spades', 'eights', 'fish', 'golf', 'war', 'lineup', 'speed'] },
-  { name: 'More games', c: '#1d8a86', ids: ['hang', 'match', 'heaps', 'idea', 'dots', 'four'] }
+  { name: 'More games', c: '#1d8a86', ids: ['symbol', 'hang', 'match', 'heaps', 'idea', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {

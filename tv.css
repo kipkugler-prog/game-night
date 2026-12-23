@@ -683,3 +683,11 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .skwho{display:flex;justify-content:center;margin-bottom:1.5vh}
 .tv .qbig.skans{color:var(--gold);letter-spacing:.04em}
 @keyframes skin{from{opacity:0;transform:translateY(-8px)}}
+
+/* ---------- Guess the Symbol ---------- */
+.tv .gsrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3vw;align-items:center;height:100%}
+.tv .gssym{display:grid;place-items:center;width:min(58vh,36vw);aspect-ratio:1;border-radius:4vh;background:#fffdf6;color:#1d2330;font-size:min(30vh,18vw);line-height:1;box-shadow:0 26px 46px -20px rgba(0,0,0,.75);transform:rotate(-1deg);overflow:hidden;white-space:nowrap}
+.tv .gsside{display:flex;flex-direction:column;gap:1.4vh;min-width:0}
+.tv .qbig.gsans{color:var(--gold)}
+.tv .gsfact{margin:0}
+.tv .gsside .tvopts{margin-top:.6vh}

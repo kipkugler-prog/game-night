@@ -1,6 +1,7 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
 import { CARD_GAMES } from './cardgames.js?v=20261223a';
+import './guess-symbol-data.js?v=20261223a';
 import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261223a';
 import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261223a';
 import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261223a';
@@ -392,6 +393,59 @@ const sketch = {
       list.innerHTML = L.tries.map(x => `<li class="${x.c ? 'close' : ''}">${esc(x.t)}<small>${x.c ? 'So close!' : 'Not it'}</small></li>`).join('');
       inp.focus({ preventScroll: true });
     };
+  }
+};
+
+// ---------- Guess the Symbol (what does this symbol stand for?) ----------
+const GS = () => window.GUESS_SYMBOLS || { TOPICS: [], FONTS: {} };
+if (typeof document !== 'undefined' && !document.getElementById('gsfont')) { const l = document.createElement('link'); l.id = 'gsfont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Noto+Music&family=Noto+Sans+Math&family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap'; document.head.appendChild(l); }
+const GS_LEVELS = { easy: [4, 'Easy: 4 choices'], hard: [6, 'Harder: 6 choices'], expert: [8, 'Expert: 8 look-alikes'] };
+function gsDecoys(item, pool, n, expert) {
+  const first = s => norm(s).charAt(0), sym = String(item[0]).toLowerCase().charAt(0);
+  let c = shuffle(pool.filter(x => x[1] !== item[1]));
+  if (expert) c.sort((a, b) => ((first(b[1]) === first(item[1])) + (first(b[1]) === sym)) - ((first(a[1]) === first(item[1])) + (first(a[1]) === sym)));
+  return [...new Set(c.map(x => x[1]))].slice(0, n - 1);
+}
+const symbol = {
+  id: 'symbol', name: 'Guess the Symbol', color: '#2b8ad1',
+  blurb: 'A symbol pops up on the TV: a flag, a sign, a music mark, a chemical element… Tap what it stands for. Faster right answers score more.',
+  settings: [{ k: 'topic', label: 'Topic', opts: [['mix', 'Mix of everything'], ['flags', 'Flags of the world'], ['signs', 'Signs & safety'], ['money', 'Money symbols'], ['keys', 'Keyboard symbols'], ['math', 'Math symbols'], ['music', 'Music symbols'], ['elements', 'Element symbols'], ['space', 'Space & science']], def: 'mix' },
+    { k: 'n', label: 'Questions', opts: [[10, '10'], [15, '15'], [20, '20']], def: 10 }, { k: 'lvl', label: 'Level', opts: [['easy', 'Easy'], ['hard', 'Harder'], ['expert', 'Expert']], def: 'hard' }],
+  check: () => GS().TOPICS.length ? '' : 'The symbols are still loading.',
+  start(H, o) {
+    const tops = GS().TOPICS.filter(t => o.topic === 'mix' || t.id === o.topic), lv = GS_LEVELS[o.lvl] ? o.lvl : 'hard';
+    let all = []; for (const t of tops) for (const it of t.items) all.push([t, it]);
+    const qs = shuffle(all).slice(0, +o.n || 10).map(([t, it]) => { const opts = shuffle([it[1], ...gsDecoys(it, t.items, GS_LEVELS[lv][0], lv === 'expert')]); return { s: it[0], f: t.f, top: t.name, opts, a: opts.indexOf(it[1]), fact: it[2] || '' }; });
+    H.S.g = { qs, i: 0, scores: {}, lvl: lv };
+    this.ask(H);
+  },
+  ask(H) { const g = H.S.g, q = g.qs[g.i]; H.phase('ask', { dur: 20, expect: others(H), view: { n: g.i + 1, of: g.qs.length, s: q.s, f: q.f, top: q.top, opts: q.opts, t0: H.now() } }); },
+  next(H) {
+    const S = H.S, g = S.g, q = g.qs[g.i];
+    if (S.phase === 'ask') {
+      const pickers = q.opts.map(() => []), gains = {};
+      for (const [u, v] of Object.entries(H.inputs)) { if (!v || v.a == null || !pickers[v.a]) continue; pickers[v.a].push(u); if (v.a === q.a) { const p = speedPts(v.t, S.view.t0, 20); gains[u] = p; add(g, u, p); } }
+      return H.phase('reveal', { auto: q.fact ? 8 : 6, view: { ...S.view, right: q.a, pickers, gains, fact: q.fact } });
+    }
+    if (S.phase === 'reveal') {
+      if (g.i + 1 >= g.qs.length) return H.finish();
+      if ((g.i + 1) % 5 === 0) return H.phase('scores', { auto: 6, view: {} });
+      g.i++; return this.ask(H);
+    }
+    if (S.phase === 'scores') { g.i++; return this.ask(H); }
+  },
+  tv(S, P) {
+    const v = S.view, sym = `<div class="gssym" style="font-family:${GS().FONTS[v.f] || 'inherit'}">${esc(v.s)}</div>`;
+    if (S.phase === 'ask') return `<div class="gsrow">${sym}<div class="gsside">${kicker(`Symbol ${v.n} of ${v.of} · ${v.top}`)}${big('What does this symbol stand for?', 'small')}${optsTV(v.opts)}</div></div>`;
+    if (S.phase === 'reveal') return `<div class="gsrow">${sym}<div class="gsside">${kicker(`Symbol ${v.n} of ${v.of} · the answer`)}${big(v.opts[v.right], 'gsans')}${v.fact ? `<p class="sub gsfact">${esc(v.fact)}</p>` : ''}${optsTV(v.opts, { right: v.right, pickers: v.pickers, P })}${gainsList(v.gains, P, 10)}</div></div>`;
+    if (S.phase === 'scores') return rankTV(S.g.scores, P, 'Leaderboard');
+  },
+  phone(S, me, mine) {
+    const v = S.view;
+    if (S.phase === 'ask') return choicesPhone(v.opts, { mine, qhtml: `<span class="gsph" style="font-family:${GS().FONTS[v.f] || 'inherit'}">${esc(v.s)}</span>`, kick: 'What does it stand for?' });
+    if (S.phase === 'reveal') { const pts = obj(v.gains)[me]; const picked = arr(v.pickers).findIndex(a => arr(a).includes(me)); return resultPhone(!!pts, pts, picked < 0 ? `No answer. It was ${v.opts[v.right]}.` : pts ? (v.fact || 'Faster right answers score more.') : `It was ${v.opts[v.right]}.`, picked < 0 ? 'Time’s up!' : ''); }
+    if (S.phase === 'scores') return lookTV('Leaderboard!', standingP(S.g && S.g.scores, me));
+    return lookTV();
   }
 };
 
@@ -1689,8 +1743,8 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, sketch, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
-export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
+export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, sketch, symbol, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
+export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch', 'symbol', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
 
 // ---------- Robot players ----------
 // When someone plays alone (or there are too few people), the TV adds robot players.
@@ -1782,4 +1836,4 @@ heaps.botLive = function (H, u) {
   return { op: 'bot' };
 };
 // how many players each game needs; card and team games bring their own computer player
-export const BOT_MIN = { trivia: 2, idea: 2, hang: 2, survey: 2, fibs: 3, quip: 3, doodle: 3, sketch: 2, truths: 3, mash: 3, match: 2, heaps: 2 };
+export const BOT_MIN = { trivia: 2, idea: 2, hang: 2, survey: 2, fibs: 3, quip: 3, doodle: 3, sketch: 2, symbol: 2, truths: 3, mash: 3, match: 2, heaps: 2 };
