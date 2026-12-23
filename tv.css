@@ -668,3 +668,18 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .gcard .prow{display:flex;gap:.4em;margin-top:auto;align-items:stretch}
 .tv .gcard .prow .howbtn{flex:none;align-self:stretch;border-radius:.75em;padding:.15em .7em;line-height:1.1}
 .tv .gcard .prow .go{flex:1;width:auto;min-width:0;margin:0;padding-inline:.3em}
+
+/* ---------- Guess My Doodle ---------- */
+.tv .skrow canvas.skart{width:min(74vh,46vw);transform:rotate(-.6deg)}
+.tv .skside{display:flex;flex-direction:column;gap:1.4vh;min-width:0;max-width:38vw}
+.tv .skword{display:flex;flex-wrap:wrap;gap:.55vw;align-items:flex-end}
+.tv .skword b{display:grid;place-items:end center;width:clamp(26px,3.3vw,64px);height:clamp(36px,6.4vh,80px);border-bottom:.6vh solid #fff;font:400 clamp(26px,5vh,64px)/1 var(--fd);color:var(--gold)}
+.tv .skword i.sp{width:clamp(14px,1.6vw,30px)}
+.tv .skgot{display:flex;align-items:center;gap:.4em;margin:0;font:800 clamp(16px,2.4vh,30px) var(--fb);color:#9ff0bd}
+.tv .skfeed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.7vh}
+.tv .skfeed li{font:700 clamp(16px,2.6vh,32px)/1.25 var(--fb);color:rgba(255,255,255,.85);background:rgba(255,255,255,.07);border-radius:12px;padding:.35em .7em;animation:skin .3s ease-out}
+.tv .skfeed li.ok{background:#1d8a56;color:#fff}
+.tv .skfeed li.close{background:#a86b0a;color:#fff}
+.tv .skwho{display:flex;justify-content:center;margin-bottom:1.5vh}
+.tv .qbig.skans{color:var(--gold);letter-spacing:.04em}
+@keyframes skin{from{opacity:0;transform:translateY(-8px)}}

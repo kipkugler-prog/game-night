@@ -1,8 +1,8 @@
 // Phone / player screen: join with a room code, then answer, draw and vote.
-import { showRules } from './rules.js?v=20261222b';
-import { connect } from './net.js?v=20261222b';
-import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261222b';
-import { GAMES, TROPHY } from './games.js?v=20261222b';
+import { showRules } from './rules.js?v=20261223a';
+import { connect } from './net.js?v=20261223a';
+import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261223a';
+import { GAMES, TROPHY } from './games.js?v=20261223a';
 
 const KEY = 'gn-join';
 let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';

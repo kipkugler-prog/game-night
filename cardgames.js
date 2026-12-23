@@ -3,7 +3,7 @@
 // The TV is the referee. Each game keeps its whole table in one JSON string (S.g.b), because the database drops empty lists.
 // A game is a small rule book: deal(), actors(), act(), cpu(), rest(), over(), standings(), tv(), phone(), tap().
 // act() returns true, or a sentence that says why the move isn't allowed. Phones run the same act() to check a move before sending it.
-import { esc, shuffle, obj, avatar } from './common.js?v=20261222b';
+import { esc, shuffle, obj, avatar } from './common.js?v=20261223a';
 
 // ---------- cards: 0-51 = suit * 13 + (rank - 1), 52-53 = jokers, + 54 for each extra deck ----------
 const RK = ['★', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];

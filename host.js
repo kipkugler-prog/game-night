@@ -1,9 +1,9 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { showRules } from './rules.js?v=20261222b';
-import { connect } from './net.js?v=20261222b';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261222b';
-import { ART as PICS } from './cardart.js?v=20261222b';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261222b';
+import { showRules } from './rules.js?v=20261223a';
+import { connect } from './net.js?v=20261223a';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261223a';
+import { ART as PICS } from './cardart.js?v=20261223a';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261223a';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -18,6 +18,7 @@ const ICON = {
   trivia: '<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.1v.6"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/>',
   idea: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
   doodle: '<path d="M4 20l1.2-4.6L16.4 4.2a2.2 2.2 0 0 1 3.1 0l.3.3a2.2 2.2 0 0 1 0 3.1L8.6 18.8z"/><path d="M14.5 6l3.5 3.5"/>',
+  sketch: '<rect x="3" y="3.5" width="18" height="13" rx="2"/><path d="M7 13c2-4 4-4 5-1s3 2 5-3"/><path d="M10 20.5h4M12 16.5v4"/>',
   fibs: '<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M8.5 11h7M8.5 15.5h2.5M13.5 15.5h2"/>',
   quip: '<path d="M3.5 5h11v7.5h-6l-3.5 3v-3H3.5z"/><path d="M17 8.5h3.5v7.5H19v3l-3.5-3h-5v-1.5"/>',
   eights: '<rect x="4" y="3" width="12" height="17" rx="2"/><path d="M8 20.5l9.5 1 1.5-15-3-.3"/><circle cx="10" cy="9" r="2"/><circle cx="10" cy="14" r="2.4"/>',
@@ -44,6 +45,7 @@ const CARD = {
   fibs: { tag: 'Fill the blank with a fake word, then find the real one', need: '2+ players' },
   quip: { tag: 'Funniest answer wins', need: '3+ players' },
   doodle: { tag: 'Draw it, then fib about it', need: '3+ players' },
+  sketch: { tag: 'One draws, everyone guesses', need: '2+ players' },
   piles: { tag: 'Take over the castle', need: 'Take turns' },
   match: { tag: 'Find the pairs, pick a picture style', need: 'Take turns' },
   heaps: { tag: 'A race, no turns. Pick a picture style', need: 'All at once' },
@@ -315,9 +317,9 @@ function renderLobby() {
 }
 // the game menu is split into pages (tabs + arrows), so every card fits on the TV without scrolling
 const MENU = [
-  { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'hang'] },
+  { name: 'Trivia & party', c: '#e2465d', ids: ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch'] },
   { name: 'Card games', c: '#7a4aa8', ids: ['handfoot', 'spades', 'eights', 'fish', 'golf', 'war', 'lineup', 'speed'] },
-  { name: 'More games', c: '#1d8a86', ids: ['match', 'heaps', 'idea', 'dots', 'four'] }
+  { name: 'More games', c: '#1d8a86', ids: ['hang', 'match', 'heaps', 'idea', 'dots', 'four'] }
 ];
 let menuPage = 0;
 function showPage(i) {

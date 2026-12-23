@@ -403,3 +403,18 @@ body.phone:has(#jf) .hostlink{display:flex}
 
 .ptop .howp{margin-left:auto;min-width:44px;padding-inline:0;font-size:19px}.ptop .howp+.leave{margin-left:6px}
 .howl{margin-top:20px;min-height:50px;padding:0 20px}
+
+/* ---------- Guess My Doodle ---------- */
+#skpad{display:block;align-self:center;width:100%;aspect-ratio:1;height:auto;border-radius:18px;background:#fffdf6;touch-action:none;box-shadow:0 0 0 4px rgba(255,255,255,.14),0 14px 28px -14px rgba(0,0,0,.7)}
+.skdraw .prompt b{font-size:28px}
+.skloud{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:18px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--hair)}
+.skloud p{margin:0;font:800 14px var(--fb);color:rgba(255,255,255,.8)}
+.skloud div{display:flex;flex-wrap:wrap;gap:8px}
+.skloud button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 6px;border-radius:999px;font:800 15px var(--fb);background:rgba(255,255,255,.1)}
+.skloud button:disabled{opacity:.45}
+.skguess{display:flex;flex-direction:column;gap:12px}
+.sktries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sktries li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.08);font:700 16px var(--fb)}
+.sktries li small{font:800 12px var(--fb);text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.6)}
+.sktries li.close{background:rgba(227,160,8,.28)}
+.sktries li.close small{color:#ffd76a}

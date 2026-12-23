@@ -1,9 +1,9 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261222b';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near } from './common.js?v=20261222b';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261222b';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261222b';
+import { CARD_GAMES } from './cardgames.js?v=20261223a';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261223a';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261223a';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261223a';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -249,6 +249,150 @@ const doodle = {
     return lookTV();
   },
   validate(S, me, f) { if (S.phase === 'title' && norm(f.t) === norm(S.g.prompts[S.view.artist])) return 'Too close to the real title! Write a fib.'; return ''; }
+};
+
+// ---------- Guess My Doodle (one person draws live on their phone, everyone else guesses) ----------
+const SK_WORDS = {
+  easy: ['cat', 'dog', 'fish', 'bird', 'sun', 'moon', 'star', 'tree', 'house', 'car', 'boat', 'ball', 'apple', 'banana', 'pizza', 'cake', 'ice cream', 'hat', 'shoe', 'sock', 'bed', 'chair', 'book', 'cup', 'flower', 'snowman', 'rainbow', 'cloud', 'heart', 'smile', 'egg', 'snake', 'turtle', 'pig', 'cow', 'duck', 'frog', 'bee', 'spider', 'butterfly', 'kite', 'balloon', 'robot', 'rocket', 'train', 'bike', 'door', 'key', 'clock', 'phone', 'tv', 'lamp', 'tooth', 'eye', 'hand', 'foot', 'nose', 'ear', 'crown', 'castle', 'bridge', 'mountain', 'beach', 'umbrella', 'glasses', 'candle', 'present', 'cookie', 'donut', 'carrot', 'grapes', 'lemon', 'bone', 'worm', 'owl', 'whale', 'shark', 'lion', 'bear', 'mouse', 'bunny', 'horse', 'elephant', 'giraffe', 'monkey', 'penguin', 'snail', 'ladder', 'tent', 'fire', 'leaf', 'pumpkin', 'ghost', 'dragon', 'unicorn', 'cupcake', 'sandwich', 'hot dog', 'pencil', 'drum'],
+  medium: ['snow globe', 'roller coaster', 'lighthouse', 'volcano', 'treasure map', 'astronaut', 'mermaid', 'pirate ship', 'haunted house', 'fireworks', 'waterfall', 'campfire', 'tornado', 'skateboard', 'scarecrow', 'jack o lantern', 'gingerbread man', 'reindeer', 'sleigh', 'christmas tree', 'stocking', 'igloo', 'penguin slide', 'birthday party', 'bubble bath', 'toothbrush', 'vacuum', 'microwave', 'traffic light', 'school bus', 'fire truck', 'helicopter', 'submarine', 'hot air balloon', 'parachute', 'trampoline', 'swing set', 'sandcastle', 'surfboard', 'fishing pole', 'magnet', 'magic wand', 'wizard hat', 'dinosaur', 'octopus', 'jellyfish', 'flamingo', 'peacock', 'kangaroo', 'hedgehog', 'caterpillar', 'spider web', 'beehive', 'bird nest', 'cactus', 'palm tree', 'mushroom', 'sunflower', 'popcorn', 'spaghetti', 'pancakes', 'milkshake', 'lemonade', 'taco', 'cheeseburger', 'watermelon', 'pineapple', 'superhero', 'knight', 'king', 'princess', 'ninja', 'cowboy', 'clown', 'chef', 'doctor', 'teacher', 'soccer', 'basketball', 'bowling', 'baseball bat', 'tennis', 'karate', 'guitar', 'piano', 'trumpet', 'headphones', 'camera', 'computer', 'video game', 'map', 'compass', 'backpack', 'sleeping bag', 'alarm clock', 'teddy bear', 'piggy bank', 'treasure chest', 'mailbox', 'sneeze']
+};
+let SK = { round: -1, s: [], feed: [] };
+const skFresh = g => { if (SK.round !== g.round) SK = { round: g.round, s: [], feed: [] }; };
+const skGuessers = (H, g) => H.online().map(p => p.uid).filter(u => u !== g.drawer);
+const skHint = (g, frac) => { const w = String(g.word || ''); const n = w.replace(/[^a-z]/gi, '').length; const show = n < 4 ? 0 : frac > .75 ? 2 : frac > .5 ? 1 : 0; const keep = new Set(arr(g.hint).slice(0, show)); return [...w].map((c, i) => c === ' ' ? '<i class="sp"></i>' : `<b>${keep.has(i) ? esc(c.toUpperCase()) : ''}</b>`).join(''); };
+const skMatch = (t, w) => { const a = norm(t), b = norm(w); if (!a) return false; return a === b || a === b + 's' || a === b + 'es' || a.replace(/ /g, '') === b.replace(/ /g, '') || near(a, b); };
+function skPaint() {
+  const cv = document.querySelector('canvas[data-sk]'); if (cv) drawStrokes(cv, SK.s);
+  const f = document.querySelector('#skfeed'); if (f) f.innerHTML = SK.feed.slice(0, 7).map(x => `<li class="${x.ok ? 'ok' : x.close ? 'close' : ''}">${esc(x.t)}</li>`).join('');
+}
+function skAward(H, u, how) {
+  const g = H.S.g, S = H.S; if (u === g.drawer || obj(g.got)[u]) return false;
+  const left = Math.max(0, Math.min(1, (S.deadline - H.now()) / (S.dur * 1000)));
+  const pts = 200 + Math.round(800 * left / 10) * 10;
+  g.got = { ...obj(g.got), [u]: pts }; add(g, u, pts); add(g, g.drawer, 200);
+  g.gains = obj(g.gains); g.gains[u] = (g.gains[u] || 0) + pts; g.gains[g.drawer] = (g.gains[g.drawer] || 0) + 200;
+  SK.feed.unshift({ t: `${nameOf(H.P, u)} got it${how ? ' (out loud)' : ''}!`, ok: 1 });
+  if (skGuessers(H, g).every(x => obj(g.got)[x])) sketch.reveal(H);
+  return true;
+}
+const sketch = {
+  id: 'sketch', name: 'Guess My Doodle', color: '#e0702b', live: true, livePhase: 'draw',
+  blurb: 'One person draws a secret word on their phone while everyone else races to guess it. Works with just 2 people.',
+  settings: [{ k: 'words', label: 'Words', opts: [['easy', 'Easy'], ['medium', 'Harder'], ['mix', 'Mix']], def: 'easy' }, { k: 'turns', label: 'Turns', opts: [[1, '1'], [2, '2'], [3, '3']], def: 2 }],
+  check: (C, ps) => ps.length >= 1 ? '' : 'Needs at least 2 players.',
+  start(H, o) {
+    const people = H.online().filter(p => !p.bot).map(p => p.uid);
+    let order = []; for (let k = 0; k < (+o.turns || 2); k++) order = order.concat(shuffle(people));
+    const list = o.words === 'medium' ? SK_WORDS.medium : o.words === 'mix' ? SK_WORDS.easy.concat(SK_WORDS.medium) : SK_WORDS.easy;
+    H.S.g = { order, i: 0, round: 0, scores: {}, words: shuffle(list).slice(0, order.length * 3 + 3), secs: +o.secs || 80 };
+    this.pickPhase(H);
+  },
+  pickPhase(H) {
+    const g = H.S.g; g.drawer = g.order[g.i]; g.word = ''; g.got = {}; g.gains = {};
+    const opts = g.words.slice(g.i * 3, g.i * 3 + 3);
+    H.phase('pick', { dur: 20, expect: [g.drawer], view: { drawer: g.drawer, opts, n: g.i + 1, of: g.order.length } });
+  },
+  reveal(H) { const g = H.S.g; H.phase('reveal', { auto: 8, view: { drawer: g.drawer, word: g.word, gains: obj(g.gains), n: g.i + 1, of: g.order.length } }); },
+  next(H) {
+    const S = H.S, g = S.g;
+    if (S.phase === 'pick') {
+      const a = obj(H.inputs[g.drawer]).a, opts = arr(S.view.opts);
+      g.word = opts[a] || opts[0] || pick(SK_WORDS.easy); g.round++;
+      g.hint = shuffle([...g.word].map((c, i) => c === ' ' ? -1 : i).filter(i => i >= 0));
+      return H.phase('draw', { dur: g.secs, view: { drawer: g.drawer, n: g.i + 1, of: g.order.length } });
+    }
+    if (S.phase === 'draw') return this.reveal(H);
+    if (S.phase === 'reveal') { g.i++; return g.i >= g.order.length ? H.finish() : this.pickPhase(H); }
+  },
+  onInput(H, u, v) {
+    const g = H.S.g; skFresh(g);
+    if (v.op === 'ink' && u === g.drawer) { SK.s = arr(v.s); skPaint(); return false; }
+    if (v.op === 'gave' && u === g.drawer) return skAward(H, v.u, true);
+    if (v.op === 'guess' && u !== g.drawer && !obj(g.got)[u]) {
+      const t = String(v.t || '').trim().slice(0, 40); if (!t) return false;
+      if (skMatch(t, g.word)) return skAward(H, u);
+      const close = lev(norm(t), norm(g.word)) <= 2 && norm(g.word).length >= 5;
+      SK.feed.unshift(close ? { t: `${nameOf(H.P, u)} is close!`, close: 1 } : { t: `${nameOf(H.P, u)}: ${t}` }); SK.feed = SK.feed.slice(0, 12);
+      skPaint(); return false;
+    }
+    return false;
+  },
+  onTick(H) {
+    const S = H.S, g = S.g; if (S.game !== 'sketch' || S.phase !== 'draw') return false;
+    const el = document.querySelector('#skword'); if (!el) return false;
+    const frac = 1 - Math.max(0, (S.deadline - H.now()) / (S.dur * 1000)), h = skHint(g, frac);
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    return false;
+  },
+  tv(S, P) {
+    const v = S.view, g = S.g; skFresh(g);
+    const who = nameOf(P, v.drawer);
+    if (S.phase === 'pick') return `<div class="center">${kicker(`Turn ${v.n} of ${v.of}`)}<div class="skwho">${avatar(P[v.drawer], 'lg')}</div>${big(`${who} is picking something to draw…`)}<p class="sub">Everyone else: get ready to guess! Type your guesses on your phone, or shout them out.</p></div>`;
+    setTimeout(skPaint);
+    const art = `<canvas class="art skart" width="900" height="900" data-sk="1"></canvas>`;
+    const got = Object.keys(obj(g.got));
+    if (S.phase === 'draw') return `<div class="artrow skrow">${art}<div class="skside">${kicker(`${who} is drawing`)}<div class="skword" id="skword">${skHint(g, 0)}</div><p class="sub">${String(g.word).length} letters${g.word.includes(' ') ? ', more than one word' : ''}. Guess on your phone!</p>${got.length ? `<p class="skgot">${got.map(u => avatar(P[u], 'sm')).join('')}<span>got it!</span></p>` : ''}<ul class="skfeed" id="skfeed"></ul></div></div>`;
+    if (S.phase === 'reveal') return `<div class="artrow skrow">${art}<div class="skside">${kicker(`${who} drew…`)}${big(String(v.word).toUpperCase(), 'skans')}${gainsList(v.gains, P, 8)}</div></div>`;
+    return '';
+  },
+  loc: { key: '', strokes: [], ink: 0, pen: 1, tries: [], draft: '' },
+  phone(S, me, mine, P = {}) {
+    const v = S.view, g = S.g, L = this.loc, drawer = v.drawer === me;
+    if (L.key !== S.key) { L.key = S.key; L.strokes = []; L.tries = []; L.draft = ''; }
+    if (S.phase === 'pick') {
+      if (drawer) return choicesPhone(arr(v.opts), { mine, q: 'Pick a word to draw. Keep it secret!', kick: 'Your turn to draw' });
+      return waitWho(P[v.drawer], `${nameOf(P, v.drawer)} is picking a word`, 'Get ready to guess!');
+    }
+    if (S.phase === 'draw') {
+      if (drawer) {
+        const left = Object.keys(P).filter(u => u !== g.drawer && P[u] && P[u].online !== false && !P[u].bot && !obj(g.got)[u]);
+        return `<div class="drawbox skdraw"><p class="prompt"><small>Draw this · no letters or numbers!</small><b>${esc(g.word)}</b></p><canvas id="skpad" width="1000" height="1000" aria-label="Drawing pad"></canvas><div class="dtools"><div class="inks" id="skinks">${INK.map((c, i) => `<button type="button" class="ink${i === L.ink ? ' on' : ''}" data-ink="${i}" style="--ic:${c}" aria-label="${['Black', 'Red', 'Blue', 'Green', 'Yellow', 'Purple', 'Brown', 'Eraser'][i]}"></button>`).join('')}</div><div class="dline"><div class="pens">${PEN.map((w, i) => `<button type="button" class="pen${i === L.pen ? ' on' : ''}" data-pen="${i}" style="--ic:${INK[L.ink]}" aria-label="${['Thin', 'Medium', 'Thick'][i]} brush"><i style="--d:${[6, 11, 18][i]}px"></i></button>`).join('')}</div><button type="button" class="ghost dbtn" id="skundo">Undo</button><button type="button" class="ghost dbtn" id="skclear">Clear</button></div></div>${left.length ? `<div class="skloud"><p>Someone said it out loud? Tap who:</p><div>${left.map(u => `<button type="button" class="ghost" data-skgave="${esc(u)}">${avatar(P[u], 'sm')}${esc(nameOf(P, u))}</button>`).join('')}</div></div>` : ''}</div>`;
+      }
+      if (obj(g.got)[me]) return resultPhone(true, g.got[me], 'Watch the others guess on the TV.', 'You got it!');
+      return `<div class="skguess"><div class="qcard"><p class="qk">${esc(nameOf(P, v.drawer))} is drawing on the TV</p><p class="pq">What is it?</p></div><form class="pform" id="skform"><div class="fcard"><label for="skg">Your guess</label><input id="skg" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="Type a guess"></div><button type="submit" class="go big">Guess!</button></form><ul class="sktries" id="sktries">${L.tries.map(t => `<li class="${t.c ? 'close' : ''}">${esc(t.t)}<small>${t.c ? 'So close!' : 'Not it'}</small></li>`).join('')}</ul></div>`;
+    }
+    if (S.phase === 'reveal') {
+      const p = obj(v.gains)[me];
+      if (drawer) return p ? resultPhone(true, p, `Your drawing of “${v.word}” was guessed!`, 'Great drawing!') : resultPhone(false, 0, `Nobody guessed “${v.word}” this time.`, 'So close!');
+      return p ? resultPhone(true, p, `It was “${v.word}”.`, 'You got it!') : resultPhone(false, 0, `It was “${v.word}”.`, 'Time’s up!');
+    }
+    return lookTV();
+  },
+  bindPhone({ root, S, me, send }) {
+    const L = this.loc, g = S.g;
+    if (S.phase !== 'draw') return;
+    const cv = root.querySelector('#skpad');
+    if (cv) {
+      drawStrokes(cv, L.strokes);
+      let cur = null, last = 0, timer = 0;
+      const push = () => { clearTimeout(timer); timer = 0; last = Date.now(); send({ op: 'ink', s: L.strokes }); };
+      const soon = () => { if (Date.now() - last > 450) push(); else if (!timer) timer = setTimeout(push, 450); };
+      const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 1000)]; };
+      cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cur = [L.ink, L.pen, x, y]; L.strokes.push(cur); drawStrokes(cv, L.strokes); soon(); };
+      cv.onpointermove = e => { if (!cur) return; const [x, y] = pt(e), lx = cur[cur.length - 2], ly = cur[cur.length - 1]; if (Math.abs(x - lx) + Math.abs(y - ly) < 5 || cur.length > 3000) return; cur.push(x, y); drawStrokes(cv, L.strokes); soon(); };
+      cv.onpointerup = cv.onpointercancel = () => { if (cur) { cur = null; push(); } };
+      root.querySelector('#skundo').onclick = () => { L.strokes.pop(); drawStrokes(cv, L.strokes); push(); };
+      root.querySelector('#skclear').onclick = () => { L.strokes = []; drawStrokes(cv, L.strokes); push(); };
+      root.querySelector('#skinks').onclick = e => { const b = e.target.closest('[data-ink]'); if (!b) return; L.ink = +b.dataset.ink; root.querySelectorAll('.ink').forEach(x => x.classList.toggle('on', x === b)); root.querySelectorAll('.pen').forEach(p => p.style.setProperty('--ic', INK[L.ink])); };
+      root.querySelector('.pens').onclick = e => { const b = e.target.closest('[data-pen]'); if (!b) return; L.pen = +b.dataset.pen; root.querySelectorAll('.pen').forEach(x => x.classList.toggle('on', x === b)); };
+      root.querySelectorAll('[data-skgave]').forEach(b => { b.onclick = () => { b.disabled = true; send({ op: 'gave', u: b.dataset.skgave }); }; });
+      return;
+    }
+    const f = root.querySelector('#skform'); if (!f) return;
+    const inp = f.querySelector('#skg'), list = root.querySelector('#sktries');
+    inp.value = L.draft || ''; inp.oninput = () => { L.draft = inp.value; };
+    if (L.focus) inp.focus({ preventScroll: true });
+    inp.onfocus = () => { L.focus = 1; }; inp.onblur = () => { L.focus = 0; };
+    f.onsubmit = e => {
+      e.preventDefault(); const t = inp.value.trim(); if (!t) return;
+      send({ op: 'guess', t }); inp.value = ''; L.draft = '';
+      if (skMatch(t, g.word)) { f.querySelector('button').textContent = 'Checking…'; return; }
+      const c = lev(norm(t), norm(g.word)) <= 2 && norm(g.word).length >= 5;
+      L.tries.unshift({ t, c }); L.tries = L.tries.slice(0, 6);
+      list.innerHTML = L.tries.map(x => `<li class="${x.c ? 'close' : ''}">${esc(x.t)}<small>${x.c ? 'So close!' : 'Not it'}</small></li>`).join('');
+      inp.focus({ preventScroll: true });
+    };
+  }
 };
 
 // ---------- Fake Out (write a fake answer, find the real one) ----------
@@ -1545,8 +1689,8 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
-export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
+export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, sketch, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
+export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
 
 // ---------- Robot players ----------
 // When someone plays alone (or there are too few people), the TV adds robot players.
@@ -1591,6 +1735,13 @@ doodle.bot = function (H, u) {
   if (S.phase === 'title') return S.view.artist === u ? null : later({ t: pick(BOT_TITLES) }, 6, 14);
   return undefined;
 };
+sketch.bot = () => null;
+sketch.botLive = function (H, u) {
+  const S = H.S, g = S.g; if (obj(g.got)[u] || u === g.drawer) return null;
+  const f = 1 - Math.max(0, (S.deadline - H.now()) / (S.dur * 1000));
+  if (f > .3 && Math.random() < .2) return { op: 'guess', t: g.word };
+  return Math.random() < .4 ? { op: 'guess', t: pick(SK_WORDS.easy) } : null;
+};
 survey.bot = function (H, u) {
   const S = H.S; if (S.phase !== 'fill') return undefined;
   const v = {}; for (const id of arr(S.view.qids)) { const sv = SV(id); if (sv) v[id] = pick(sv.known); }
@@ -1631,4 +1782,4 @@ heaps.botLive = function (H, u) {
   return { op: 'bot' };
 };
 // how many players each game needs; card and team games bring their own computer player
-export const BOT_MIN = { trivia: 2, idea: 2, hang: 2, survey: 2, fibs: 3, quip: 3, doodle: 3, truths: 3, mash: 3, match: 2, heaps: 2 };
+export const BOT_MIN = { trivia: 2, idea: 2, hang: 2, survey: 2, fibs: 3, quip: 3, doodle: 3, sketch: 2, truths: 3, mash: 3, match: 2, heaps: 2 };
