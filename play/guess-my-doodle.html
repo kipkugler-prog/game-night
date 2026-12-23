@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess My Doodle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Guess My Doodle: one person draws a secret word on this screen, everyone else shouts guesses */
+.setup,.play{display:grid;gap:14px}
+.setup h2,.play h2{font:400 32px/1.05 'Patrick Hand',cursive;margin:0}
+.soft{color:var(--soft);font-weight:600;margin:0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;gap:8px;align-items:center}
+.plist .tok{width:28px;height:28px}
+.plist input{flex:1;font-weight:700}
+.x{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--soft);font:700 22px/1 Nunito,system-ui,sans-serif;cursor:pointer}
+.big{min-height:56px!important;font-size:19px!important}
+.secret{display:grid;gap:12px;justify-items:center;text-align:center;padding:22px 16px;border-radius:18px;background:var(--card);border:2px dashed var(--line)}
+.secret .word{font:400 clamp(40px,10vw,64px)/1 'Patrick Hand',cursive;color:#e0702b}
+.secret .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.dtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dtop b{font:400 26px/1 'Patrick Hand',cursive}
+.clock{min-width:64px;text-align:center;font:800 24px Nunito,sans-serif;border-radius:999px;padding:6px 12px;background:#1d2330;color:#fff}
+.clock.low{background:#d63c2a}
+#pad{display:block;width:100%;max-width:640px;justify-self:center;aspect-ratio:1;border-radius:16px;background:#fffdf6;border:3px solid #1d2330;touch-action:none;cursor:crosshair}
+@media(max-height:760px) and (min-width:700px){#pad{max-width:min(640px,62vh)}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.ink{width:38px;height:38px;border-radius:50%;border:3px solid #fff;background:var(--ic);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.ink[aria-pressed=true]{box-shadow:0 0 0 3px #1d2330}
+.pen{width:44px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;padding:0}
+.pen i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:#1d2330}
+.pen[aria-pressed=true]{border-color:#1d2330}
+.peek{user-select:none;-webkit-user-select:none;touch-action:none}
+.peekw{font:400 30px/1 'Patrick Hand',cursive;color:#e0702b;min-height:30px;text-align:center;margin:0}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who .btn{flex:1 1 130px;border-width:2px;border-color:var(--pc);color:var(--pc);font-weight:800}
+.ans{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:12px 16px;margin:0;text-align:center}
+.ans b{font:400 38px/1.1 'Patrick Hand',cursive;display:block;color:#e0702b}
+#over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
+</style>
+</head>
+<body>
+<script src="qg.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Guess My Doodle', mainWidth: '760px' });
+const { $, esc, store, seg, onSeg, press, help } = Q;
+const K = 'closet-guess-doodle';
+const WORDS = {
+  easy: ['cat', 'dog', 'fish', 'bird', 'sun', 'moon', 'star', 'tree', 'house', 'car', 'boat', 'ball', 'apple', 'banana', 'pizza', 'cake', 'ice cream', 'hat', 'shoe', 'sock', 'bed', 'chair', 'book', 'cup', 'flower', 'snowman', 'rainbow', 'cloud', 'heart', 'smile', 'egg', 'snake', 'turtle', 'pig', 'cow', 'duck', 'frog', 'bee', 'spider', 'butterfly', 'kite', 'balloon', 'robot', 'rocket', 'train', 'bike', 'door', 'key', 'clock', 'phone', 'tv', 'lamp', 'tooth', 'eye', 'hand', 'foot', 'nose', 'ear', 'crown', 'castle', 'bridge', 'mountain', 'beach', 'umbrella', 'glasses', 'candle', 'present', 'cookie', 'donut', 'carrot', 'grapes', 'lemon', 'bone', 'worm', 'owl', 'whale', 'shark', 'lion', 'bear', 'mouse', 'bunny', 'horse', 'elephant', 'giraffe', 'monkey', 'penguin', 'snail', 'ladder', 'tent', 'fire', 'leaf', 'pumpkin', 'ghost', 'dragon', 'unicorn', 'cupcake', 'sandwich', 'hot dog', 'pencil', 'drum'],
+  medium: ['snow globe', 'roller coaster', 'lighthouse', 'volcano', 'treasure map', 'astronaut', 'mermaid', 'pirate ship', 'haunted house', 'fireworks', 'waterfall', 'campfire', 'tornado', 'skateboard', 'scarecrow', 'jack o lantern', 'gingerbread man', 'reindeer', 'sleigh', 'christmas tree', 'stocking', 'igloo', 'birthday party', 'bubble bath', 'toothbrush', 'vacuum', 'microwave', 'traffic light', 'school bus', 'fire truck', 'helicopter', 'submarine', 'hot air balloon', 'parachute', 'trampoline', 'swing set', 'sandcastle', 'surfboard', 'fishing pole', 'magnet', 'magic wand', 'wizard hat', 'dinosaur', 'octopus', 'jellyfish', 'flamingo', 'peacock', 'kangaroo', 'hedgehog', 'caterpillar', 'spider web', 'beehive', 'bird nest', 'cactus', 'palm tree', 'mushroom', 'sunflower', 'popcorn', 'spaghetti', 'pancakes', 'milkshake', 'lemonade', 'taco', 'cheeseburger', 'watermelon', 'pineapple', 'superhero', 'knight', 'king', 'princess', 'ninja', 'cowboy', 'clown', 'chef', 'doctor', 'teacher', 'soccer', 'basketball', 'bowling', 'baseball bat', 'tennis', 'karate', 'guitar', 'piano', 'trumpet', 'headphones', 'camera', 'computer', 'video game', 'map', 'compass', 'backpack', 'sleeping bag', 'alarm clock', 'teddy bear', 'piggy bank', 'treasure chest', 'mailbox', 'sneeze']
+};
+const INK = ['#1d2a24', '#e2465d', '#2f7fd8', '#25a06a', '#e3a008', '#8d5bd6', '#8a5a2b', '#ffffff'];
+const INKN = ['Black', 'Red', 'Blue', 'Green', 'Yellow', 'Purple', 'Brown', 'Eraser'];
+const PEN = [6, 14, 30];
+const COLORS = ['#1f5bd8', '#d63c2a', '#1d7a46', '#8a3fd1', '#d06a0a', '#0f8a8a', '#c2347a', '#5b6472'];
+const s0 = store.get(K, {});
+let lvl = ['easy', 'medium', 'mix'].includes(s0.lvl) ? s0.lvl : 'easy';
+let turns = ['1', '2', '3'].includes(s0.turns) ? s0.turns : '2';
+let secs = ['60', '90', '120'].includes(s0.secs) ? s0.secs : '90';
+let names = Array.isArray(s0.names) && s0.names.length >= 2 ? s0.names.slice(0, 8).map(String) : ['', ''];
+const save = () => store.set(K, { lvl, turns, secs, names });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let S = null, T = null;
+const nameOf = p => S.players[p].name, colorOf = p => COLORS[p % 8];
+const tok = p => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="${COLORS[p % 8]}"/><text x="12" y="16.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="13" fill="#fff">${esc(((S && S.players[p] ? S.players[p].name : names[p]) || String(p + 1)).trim().charAt(0).toUpperCase() || p + 1)}</text></svg>`;
+const status = t => { $('status').textContent = t; };
+
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Words</span>${seg('lvl', [['easy', 'Easy'], ['medium', 'Harder'], ['mix', 'Mix']], lvl)}</div>
+  <div><span class="lbl">Turns to draw</span>${seg('turns', [['1', '1 each'], ['2', '2 each'], ['3', '3 each']], turns)}</div>
+  <div><span class="lbl">Drawing time</span>${seg('secs', [['60', '1 min'], ['90', '1½ min'], ['120', '2 min']], secs)}</div>
+  ${help(['Two players or more, around one screen.', 'On your turn, everyone else looks away while you peek at your secret word.', 'Then draw it! No letters or numbers. Everyone else shouts out guesses.', 'When someone says the word, tap <b>Someone got it!</b> and tap who. They get 2 points and you get 1.', 'Forgot your word? Press and hold the eye button to peek.', 'Most points after everyone has drawn wins.'])}`;
+
+function topHTML() {
+  if (!S || !S.players.length) { $('top').innerHTML = ''; return; }
+  $('top').innerHTML = `<div class="scores">${S.players.map((pl, p) => `<div class="chip" id="c${p}" style="--pc:${colorOf(p)}"><span class="tok" aria-hidden="true">${tok(p)}</span><span class="nm">${esc(pl.name)}</span><b class="sc" id="s${p}" aria-label="points">${pl.score}</b></div>`).join('')}</div>`;
+}
+function chips(active) { if (!S) return; S.players.forEach((pl, p) => { const c = $('c' + p); if (!c) return; $('s' + p).textContent = pl.score; c.classList.toggle('on', p === active); }); }
+
+function setup() {
+  clearInterval(T); $('over').hidden = true;
+  S = { phase: 'setup', players: [] }; topHTML();
+  while (names.length < 2) names.push('');
+  $('board').innerHTML = `<div class="setup"><h2>Who's playing?</h2><p class="soft">One person draws a secret word on this screen. Everyone else shouts out guesses. Two players or more.</p>
+    <ol class="plist" id="plist">${names.map((n, i) => `<li><span class="tok" aria-hidden="true">${tok(i)}</span><input data-i="${i}" maxlength="14" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${names.length > 2 ? `<button class="x" type="button" data-rm="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`).join('')}</ol>
+    ${names.length < 8 ? '<button class="btn sm" id="add" type="button" style="justify-self:start">+ Add player</button>' : ''}
+    <button class="btn primary big" id="go" type="button">Start</button></div>`;
+  status('Two players or more, one screen.');
+}
+function start() {
+  const pl = names.map((n, i) => ({ name: (n || '').trim() || `Player ${i + 1}`, score: 0 }));
+  let order = []; for (let k = 0; k < +turns; k++) order = order.concat(pl.map((_, i) => i));
+  const list = lvl === 'medium' ? WORDS.medium : lvl === 'mix' ? WORDS.easy.concat(WORDS.medium) : WORDS.easy;
+  S = { players: pl, order, k: 0, words: shuffle(list.slice()), wi: 0 }; topHTML();
+  turn();
+}
+const nextWord = () => S.words[S.wi++ % S.words.length];
+function turn() {
+  clearInterval(T);
+  const p = S.order[S.k];
+  S.phase = 'hide'; S.cur = { p, word: nextWord(), skips: 1, strokes: [], ink: 0, pen: 1 };
+  chips(p);
+  $('board').innerHTML = `<div class="play"><div class="secret"><h2><span style="color:${colorOf(p)}">${esc(nameOf(p))}</span>, it's your turn to draw!</h2><p class="soft">Everyone else, look away from the screen.</p><button class="btn primary big" id="show" type="button">I'm ${esc(nameOf(p))}. Show my word</button></div></div>`;
+  status(`Turn ${S.k + 1} of ${S.order.length}.`);
+}
+function showWord() {
+  S.phase = 'word'; const C = S.cur;
+  $('board').innerHTML = `<div class="play"><div class="secret"><p class="soft">Your secret word is</p><div class="word">${esc(C.word)}</div><p class="soft">Draw it so the others can guess. No letters or numbers!</p>
+    <div class="row">${C.skips ? '<button class="btn" id="skip" type="button">Too hard? New word</button>' : ''}<button class="btn primary big" id="draw" type="button">Start drawing</button></div></div></div>`;
+}
+function drawScreen() {
+  S.phase = 'draw'; const C = S.cur; C.end = Date.now() + +secs * 1000;
+  const others = S.players.map((_, i) => i).filter(i => i !== C.p);
+  $('board').innerHTML = `<div class="play"><div class="dtop"><b><span style="color:${colorOf(C.p)}">${esc(nameOf(C.p))}</span> is drawing. Guess out loud!</b><span class="clock" id="clock">${secs}</span></div>
+    <canvas id="pad" width="1000" height="1000" aria-label="Drawing pad"></canvas>
+    <div class="tools">${INK.map((c, i) => `<button type="button" class="ink" data-ink="${i}" style="--ic:${c}" aria-label="${INKN[i]}" aria-pressed="${i === C.ink}"></button>`).join('')}
+      ${PEN.map((w, i) => `<button type="button" class="pen" data-pen="${i}" aria-label="${['Thin', 'Medium', 'Thick'][i]} brush" aria-pressed="${i === C.pen}"><i style="--d:${[6, 11, 18][i]}px"></i></button>`).join('')}
+      <button class="btn sm" id="undo" type="button">Undo</button><button class="btn sm" id="clear" type="button">Clear</button>
+      <button class="btn sm peek" id="peek" type="button" aria-label="Hold to peek at the word">👁 Hold to peek</button></div>
+    <p class="peekw" id="peekw" aria-live="polite"></p>
+    <div><span class="lbl">Someone got it! Tap who:</span><div class="who">${others.map(i => `<button class="btn" type="button" data-got="${i}" style="--pc:${colorOf(i)}">${esc(nameOf(i))}</button>`).join('')}</div></div>
+    <button class="btn" id="giveup" type="button">Nobody got it</button></div>`;
+  setupPad();
+  T = setInterval(tick, 250); tick();
+  status('Draw! Everyone else, shout your guesses.');
+}
+function tick() {
+  if (S.phase !== 'draw') { clearInterval(T); return; }
+  const left = Math.max(0, Math.ceil((S.cur.end - Date.now()) / 1000)), el = $('clock');
+  if (el) { el.textContent = left; el.classList.toggle('low', left <= 10); }
+  if (left <= 0) reveal(-1, true);
+}
+function paint(cv, strokes) {
+  const ctx = cv.getContext('2d'), s = cv.width / 1000;
+  ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const a of strokes) { ctx.strokeStyle = INK[a[0]]; ctx.lineWidth = PEN[a[1]] * s; ctx.beginPath(); ctx.moveTo(a[2] * s, a[3] * s); if (a.length === 4) ctx.lineTo(a[2] * s + .1, a[3] * s); for (let i = 4; i < a.length; i += 2) ctx.lineTo(a[i] * s, a[i + 1] * s); ctx.stroke(); }
+}
+function setupPad() {
+  const cv = $('pad'), C = S.cur; let cur = null;
+  paint(cv, C.strokes);
+  const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 1000)]; };
+  cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cur = [C.ink, C.pen, x, y]; C.strokes.push(cur); paint(cv, C.strokes); };
+  cv.onpointermove = e => { if (!cur) return; const [x, y] = pt(e); if (Math.abs(x - cur[cur.length - 2]) + Math.abs(y - cur[cur.length - 1]) < 4) return; cur.push(x, y); paint(cv, C.strokes); };
+  cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+  const peek = $('peek'), w = $('peekw');
+  const on = e => { e.preventDefault(); w.textContent = C.word; }, off = () => { w.textContent = ''; };
+  peek.addEventListener('pointerdown', on); peek.addEventListener('pointerup', off); peek.addEventListener('pointerleave', off); peek.addEventListener('pointercancel', off);
+  peek.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') on(e); }); peek.addEventListener('keyup', off);
+}
+function reveal(p, timeUp) {
+  clearInterval(T); S.phase = 'reveal'; const C = S.cur;
+  if (p >= 0) { S.players[p].score += 2; S.players[C.p].score += 1; }
+  chips(-1);
+  const last = S.k + 1 >= S.order.length;
+  $('board').innerHTML = `<div class="play"><h2>${p >= 0 ? `<span style="color:${colorOf(p)}">${esc(nameOf(p))}</span> got it!` : timeUp ? "Time's up!" : 'Nobody got it this time.'}</h2>
+    <p class="ans"><small>The word was</small><b>${esc(C.word)}</b></p>
+    <canvas id="pad" width="600" height="600" style="max-width:340px" aria-label="The drawing"></canvas>
+    <p class="soft" style="text-align:center">${p >= 0 ? `${esc(nameOf(p))} gets 2 points and ${esc(nameOf(C.p))} gets 1.` : 'No points this round.'}</p>
+    <button class="btn primary big" id="nextt" type="button">${last ? 'See who won' : 'Next turn'}</button></div>`;
+  paint($('pad'), C.strokes); $('pad').style.cursor = 'default';
+  status(p >= 0 ? 'Nice guessing!' : 'Better luck next time.');
+}
+function finish() {
+  S.phase = 'over'; chips(-1);
+  const top = Math.max(...S.players.map(p => p.score)), win = S.players.filter(p => p.score === top);
+  $('wt').textContent = win.length === 1 ? `${win[0].name} wins!` : `It's a tie: ${win.map(p => p.name).join(' & ')}!`;
+  $('ws').textContent = S.players.slice().sort((a, b) => b.score - a.score).map(p => `${p.name} ${p.score}`).join(' · ');
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return;
+  const id = b.id;
+  if (S.phase === 'setup') {
+    const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); save(); setup(); return; }
+    if (id === 'add') { names.push(''); save(); setup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); return; }
+    if (id === 'go') { save(); start(); }
+    return;
+  }
+  if (id === 'show') return showWord();
+  if (id === 'skip' && S.cur.skips) { S.cur.skips = 0; S.cur.word = nextWord(); return showWord(); }
+  if (id === 'draw') return drawScreen();
+  if (S.phase === 'draw') {
+    const C = S.cur;
+    if (b.dataset.ink != null) { C.ink = +b.dataset.ink; document.querySelectorAll('.ink').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (b.dataset.pen != null) { C.pen = +b.dataset.pen; document.querySelectorAll('.pen').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (id === 'undo') { C.strokes.pop(); paint($('pad'), C.strokes); return; }
+    if (id === 'clear') { C.strokes = []; paint($('pad'), C.strokes); return; }
+    if (b.dataset.got != null) return reveal(+b.dataset.got);
+    if (id === 'giveup') return reveal(-1);
+  }
+  if (id === 'nextt') { S.k++; if (S.k >= S.order.length) finish(); else turn(); }
+});
+$('board').addEventListener('input', e => { const i = e.target.dataset.i; if (i != null && S && S.phase === 'setup') { names[+i] = e.target.value.trim(); save(); } });
+$('new').addEventListener('click', setup);
+$('again').addEventListener('click', () => { $('over').hidden = true; start(); });
+onSeg('lvl', v => { lvl = v; press('lvl', v); save(); });
+onSeg('turns', v => { turns = v; press('turns', v); save(); });
+onSeg('secs', v => { secs = v; press('secs', v); save(); });
+
+setup();
+window.__gd = { get S() { return S; }, start, setup };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

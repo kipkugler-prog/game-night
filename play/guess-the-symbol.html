@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Symbol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Noto+Music&family=Noto+Sans+Math&family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+/* Guess the Symbol: a flag, a sign, a music mark or an element symbol. What does it stand for? */
+.setup,.play{display:grid;gap:14px}
+.setup h2,.play h2{font:400 30px/1.05 'Patrick Hand',cursive;margin:0}
+.soft{color:var(--soft);font-weight:600;margin:0}
+.hint{font-size:14px;color:var(--soft);font-weight:600;margin:0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;gap:8px;align-items:center}
+.plist .tok{width:28px;height:28px}
+.plist input{flex:1;font-weight:700}
+.x{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--soft);font:700 22px/1 Nunito,system-ui,sans-serif;cursor:pointer}
+.big{min-height:56px!important;font-size:19px!important}
+.gen{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.gen button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 16px/1.2 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}
+.gen button .ge{font:26px/1 'Noto Color Emoji',sans-serif}
+.gen button small{display:block;font-size:12px;color:var(--soft);font-weight:700}
+.gen button[aria-pressed=true]{border-color:#2b8ad1;background:color-mix(in srgb,#2b8ad1 14%,var(--card))}
+.gen button[aria-pressed=true]::after{content:'✓';margin-left:auto;font-weight:800;color:#2b8ad1}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+@media(max-width:560px){.stage{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+.sym{display:grid;place-items:center;width:clamp(150px,34vw,210px);aspect-ratio:1;border-radius:22px;background:#fffdf6;color:#1d2330;border:3px solid #1d2330;font-size:clamp(80px,18vw,116px);line-height:1;white-space:nowrap;overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.12)}
+.sym.long{font-size:clamp(56px,13vw,84px)}
+.lead{font:400 27px/1.15 'Patrick Hand',cursive;margin:0}
+.worth{display:inline-block;font:400 20px/1 'Patrick Hand',cursive;background:#ffd23f;color:#3a2a00;border-radius:999px;padding:5px 12px 4px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{min-height:58px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 18px/1.25 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 4px 0 var(--line)}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.opt.dim{opacity:.55}
+.type{display:flex;gap:8px;flex-wrap:wrap}
+.type input{flex:1 1 220px;font-weight:700;font-size:18px}
+.ans{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:12px 16px;margin:0}
+.ans b{font:400 30px/1.1 'Patrick Hand',cursive;display:block}
+.ans small{color:var(--soft);font-weight:700}
+.miss{color:var(--bad);font-weight:800;margin:0}
+#over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
+</style>
+</head>
+<body>
+<script src="guess-symbol-data.js"></script>
+<script src="qg.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Guess the Symbol', mainWidth: '760px' });
+const { $, esc, store, seg, onSeg, press, help } = Q;
+const K = 'closet-guess-symbol';
+const { TOPICS, FONTS } = window.GUESS_SYMBOLS;
+const LEVELS = {
+  easy: { name: 'Easy', opts: 4, tip: '4 choices to pick from. 1 point each.' },
+  hard: { name: 'Harder', opts: 6, tip: '6 choices to pick from. 2 points each.' },
+  expert: { name: 'Expert', opts: 8, tip: 'Type the answer yourself for 3 points. Stuck? Show 8 look-alike choices for 1 point.' }
+};
+const PTS = { easy: 1, hard: 2 };
+const COLORS = ['#1f5bd8', '#d63c2a', '#1d7a46', '#8a3fd1', '#d06a0a', '#0f8a8a', '#c2347a', '#5b6472'];
+const s0 = store.get(K, {});
+let lvl = LEVELS[s0.lvl] ? s0.lvl : 'hard';
+let count = ['5', '10', '15'].includes(s0.count) ? s0.count : '5';
+let tops = Array.isArray(s0.tops) && s0.tops.filter(t => TOPICS.some(x => x.id === t)).length ? s0.tops.filter(t => TOPICS.some(x => x.id === t)) : ['flags', 'signs', 'money', 'keys'];
+let names = Array.isArray(s0.names) && s0.names.length ? s0.names.slice(0, 8).map(String) : [''];
+const save = () => store.set(K, { lvl, count, tops, names });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+function matches(t, it) {
+  const a = norm(t); if (!a) return false;
+  return [it[1]].concat(String(it[3] || '').split('|')).map(norm).filter(Boolean).some(b => a === b || a === 'the ' + b || a.replace(/ /g, '') === b.replace(/ /g, '') || (Math.min(a.length, b.length) >= 4 && lev(a, b) <= (b.length >= 8 ? 2 : 1)));
+}
+function decoys(it, pool, n) {
+  const first = s => norm(s).charAt(0), sym = String(it[0]).toLowerCase().charAt(0);
+  const c = shuffle(pool.filter(x => x[1] !== it[1]));
+  if (lvl === 'expert') c.sort((a, b) => ((first(b[1]) === first(it[1])) + (first(b[1]) === sym)) - ((first(a[1]) === first(it[1])) + (first(a[1]) === sym)));
+  return [...new Set(c.map(x => x[1]))].slice(0, n - 1);
+}
+let S = null;
+const nameOf = p => S.players[p].name, colorOf = p => COLORS[p % 8];
+const tok = p => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="${COLORS[p % 8]}"/><text x="12" y="16.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="13" fill="#fff">${esc(((S && S.players[p] ? S.players[p].name : names[p]) || String(p + 1)).trim().charAt(0).toUpperCase() || p + 1)}</text></svg>`;
+const status = t => { $('status').textContent = t; };
+
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Symbols for each player</span>${seg('count', [['5', '5'], ['10', '10'], ['15', '15']], count)}</div>
+  ${help(['A symbol shows up: a flag, a sign, a money sign, a keyboard key, a music mark, a chemical element and more.', 'Pick what it stands for. Players take turns.', '<b>Easy:</b> 4 choices, 1 point. <b>Harder:</b> 6 choices, 2 points.', '<b>Expert:</b> type the answer for 3 points. Stuck? Show 8 look-alike choices for 1 point.', 'Most points wins.'])}`;
+
+function topHTML() {
+  if (!S || !S.players.length) { $('top').innerHTML = ''; return; }
+  $('top').innerHTML = `<div class="scores">${S.players.map((pl, p) => `<div class="chip" id="c${p}" style="--pc:${colorOf(p)}"><span class="tok" aria-hidden="true">${tok(p)}</span><span class="nm">${esc(pl.name)}</span><b class="sc" id="s${p}" aria-label="points">${pl.score}</b></div>`).join('')}</div>`;
+}
+function chips(active) { if (!S) return; S.players.forEach((pl, p) => { const c = $('c' + p); if (!c) return; $('s' + p).textContent = pl.score; c.classList.toggle('on', p === active); }); }
+
+function setup() {
+  $('over').hidden = true;
+  S = { phase: 'setup', players: [] }; topHTML();
+  if (!names.length) names.push('');
+  $('board').innerHTML = `<div class="setup"><h2>Who's playing?</h2><p class="soft">A symbol shows up. What does it stand for? One player or more, taking turns.</p>
+    <ol class="plist" id="plist">${names.map((n, i) => `<li><span class="tok" aria-hidden="true">${tok(i)}</span><input data-i="${i}" maxlength="14" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${names.length > 1 ? `<button class="x" type="button" data-rm="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`).join('')}</ol>
+    ${names.length < 8 ? '<button class="btn sm" id="add" type="button" style="justify-self:start">+ Add player</button>' : ''}
+    <h2>How hard?</h2>${seg('lvl', Object.entries(LEVELS).map(([id, L]) => [id, L.name, id === 'expert' ? 'type it' : L.opts + ' choices']), lvl)}
+    <p class="hint" id="lvlTip">${LEVELS[lvl].tip}</p>
+    <h2>Topics</h2><p class="hint">Pick one or more.</p>
+    <div class="gen" id="gen">${TOPICS.map(t => `<button type="button" data-t="${t.id}" aria-pressed="${tops.includes(t.id)}"><span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span></button>`).join('')}</div>
+    <p class="jerr" id="serr"></p>
+    <button class="btn primary big" id="go" type="button">Start</button></div>`;
+  onSeg('lvl', v => { lvl = v; save(); press('lvl', lvl); $('lvlTip').textContent = LEVELS[lvl].tip; });
+  status('One player or more.');
+}
+function start() {
+  const pl = names.map((n, i) => ({ name: (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`), score: 0 }));
+  let all = []; for (const t of TOPICS.filter(t => tops.includes(t.id))) for (const it of t.items) all.push([t, it]);
+  const n = +count * pl.length; let list = [];
+  while (list.length < n) list = list.concat(shuffle(all.slice()));
+  S = { players: pl, k: 0, list: list.slice(0, n), lvl, phase: 'ask' }; topHTML();
+  ask();
+}
+function ask() {
+  const [t, it] = S.list[S.k], turn = S.k % S.players.length;
+  const typing = S.lvl === 'expert';
+  S.cur = { t, it, turn, typing, opts: typing ? null : shuffle([it[1], ...decoys(it, t.items, LEVELS[S.lvl].opts)]), picked: -1, done: false, tries: 0 };
+  S.phase = 'ask'; chips(turn); draw();
+  if (typing) setTimeout(() => { const i = $('guess'); if (i) i.focus({ preventScroll: true }); }, 30);
+}
+const worth = () => S.cur.typing ? 3 : S.lvl === 'expert' ? 1 : PTS[S.lvl];
+function draw() {
+  const C = S.cur, solo = S.players.length === 1;
+  const head = solo ? '' : `<span style="color:${colorOf(C.turn)}">${esc(nameOf(C.turn))}</span>, `;
+  const symCls = String(C.it[0]).length > 2 && C.t.f === 'text' ? ' long' : '';
+  let body;
+  if (C.typing && !C.done) body = `<form class="type" id="tf"><input id="guess" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type what it stands for" aria-label="Your answer"><button class="btn primary" type="submit">Guess</button></form>
+      ${C.tries ? `<p class="miss">Not quite. ${C.tries < 2 ? 'Try again!' : 'One more try, or show the choices.'}</p>` : ''}<button class="btn" id="showopts" type="button">Show 8 choices (worth 1)</button>`;
+  else if (C.opts) body = `<div class="opts">${C.opts.map((o, i) => { const right = o === C.it[1], cls = C.done ? (right ? ' ok' : C.picked === i ? ' no' : ' dim') : ''; return `<button class="opt${cls}" type="button" data-o="${i}"${C.done ? ' disabled' : ''}>${esc(o)}</button>`; }).join('')}</div>`;
+  else body = '';
+  const result = C.done ? `<p class="ans"><small>${C.right ? `Right! +${C.got}` : 'The answer is'}</small><b>${esc(C.it[1])}</b>${C.it[2] ? `<small>${esc(C.it[2])}</small>` : ''}</p><button class="btn primary big" id="nexts" type="button">${S.k + 1 >= S.list.length ? 'See who won' : 'Next symbol'}</button>` : '';
+  $('board').innerHTML = `<div class="play"><div class="stage"><div class="sym${symCls}" style="font-family:${FONTS[C.t.f]}" role="img" aria-label="A symbol to guess">${esc(C.it[0])}</div>
+    <div style="display:grid;gap:8px"><p class="hint">${esc(C.t.name)} · ${S.k + 1} of ${S.list.length}</p><p class="lead">${head}what does this stand for?</p>${C.done ? '' : `<span class="worth">Worth ${worth()}</span>`}</div></div>
+    ${body}${result}</div>`;
+}
+function answer(ok) {
+  const C = S.cur; C.done = true; C.right = ok; C.got = ok ? worth() : 0;
+  if (ok) S.players[C.turn].score += C.got;
+  chips(C.turn); draw(); status(ok ? 'Nice!' : 'So close.');
+  const n = $('nexts'); if (n) n.focus({ preventScroll: true });
+}
+function finish() {
+  S.phase = 'over'; chips(-1);
+  const top = Math.max(...S.players.map(p => p.score)), win = S.players.filter(p => p.score === top);
+  if (S.players.length === 1) { $('wt').textContent = `${top} points!`; $('ws').textContent = `Out of ${S.list.length * (S.lvl === 'expert' ? 3 : PTS[S.lvl])} possible on ${LEVELS[S.lvl].name}.`; }
+  else { $('wt').textContent = win.length === 1 ? `${win[0].name} wins!` : `It's a tie: ${win.map(p => p.name).join(' & ')}!`; $('ws').textContent = S.players.slice().sort((a, b) => b.score - a.score).map(p => `${p.name} ${p.score}`).join(' · '); }
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return;
+  const id = b.id;
+  if (S.phase === 'setup') {
+    const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); save(); setup(); return; }
+    if (id === 'add') { names.push(''); save(); setup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); return; }
+    const tb = b.dataset.t; if (tb) { tops = tops.includes(tb) ? tops.filter(x => x !== tb) : tops.concat(tb); save(); b.setAttribute('aria-pressed', tops.includes(tb)); $('serr').textContent = ''; return; }
+    if (id === 'go') { if (!tops.length) { $('serr').textContent = 'Pick at least one topic.'; return; } save(); start(); }
+    return;
+  }
+  const C = S.cur; if (!C) return;
+  if (id === 'showopts' && !C.done) { C.typing = false; C.opts = shuffle([C.it[1], ...decoys(C.it, C.t.items, 8)]); draw(); return; }
+  if (b.dataset.o != null && !C.done) { C.picked = +b.dataset.o; answer(C.opts[C.picked] === C.it[1]); return; }
+  if (id === 'nexts') { S.k++; if (S.k >= S.list.length) finish(); else ask(); }
+});
+$('board').addEventListener('submit', e => {
+  e.preventDefault(); const C = S && S.cur; if (!C || C.done) return;
+  const v = $('guess').value.trim(); if (!v) return;
+  if (matches(v, C.it)) { answer(true); return; }
+  C.tries++; if (C.tries >= 3) { answer(false); return; }
+  draw(); $('guess').focus({ preventScroll: true });
+});
+$('board').addEventListener('input', e => { const i = e.target.dataset.i; if (i != null && S && S.phase === 'setup') { names[+i] = e.target.value.trim(); save(); } });
+$('new').addEventListener('click', setup);
+$('again').addEventListener('click', () => { $('over').hidden = true; start(); });
+onSeg('count', v => { count = v; press('count', v); save(); });
+
+setup();
+window.__gsym = { get S() { return S; }, start, setup, matches };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>
