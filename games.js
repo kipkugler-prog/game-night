@@ -1,10 +1,10 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261223a';
-import './guess-symbol-data.js?v=20261223a';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261223a';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261223a';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261223a';
+import { CARD_GAMES } from './cardgames.js?v=20261223b';
+import './guess-symbol-data.js?v=20261223b';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261223b';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261223b';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261223b';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -409,11 +409,11 @@ function gsDecoys(item, pool, n, expert) {
 const symbol = {
   id: 'symbol', name: 'Guess the Symbol', color: '#2b8ad1',
   blurb: 'A symbol pops up on the TV: a flag, a sign, a music mark, a chemical element… Tap what it stands for. Faster right answers score more.',
-  settings: [{ k: 'topic', label: 'Topic', opts: [['mix', 'Mix of everything'], ['flags', 'Flags of the world'], ['signs', 'Signs & safety'], ['money', 'Money symbols'], ['keys', 'Keyboard symbols'], ['math', 'Math symbols'], ['music', 'Music symbols'], ['elements', 'Element symbols'], ['space', 'Space & science']], def: 'mix' },
+  settings: [{ k: 'topic', label: 'Topics', title: 'Tonight’s topics', multi: () => GS().TOPICS.map(t => [t.id, t.name, t.em, t.items.length]) },
     { k: 'n', label: 'Questions', opts: [[10, '10'], [15, '15'], [20, '20']], def: 10 }, { k: 'lvl', label: 'Level', opts: [['easy', 'Easy'], ['hard', 'Harder'], ['expert', 'Expert']], def: 'hard' }],
   check: () => GS().TOPICS.length ? '' : 'The symbols are still loading.',
   start(H, o) {
-    const tops = GS().TOPICS.filter(t => o.topic === 'mix' || t.id === o.topic), lv = GS_LEVELS[o.lvl] ? o.lvl : 'hard';
+    const want = String(o.topic || 'mix').split(','), pick = GS().TOPICS.filter(t => want.includes(t.id)), tops = pick.length ? pick : GS().TOPICS, lv = GS_LEVELS[o.lvl] ? o.lvl : 'hard';
     let all = []; for (const t of tops) for (const it of t.items) all.push([t, it]);
     const qs = shuffle(all).slice(0, +o.n || 10).map(([t, it]) => { const opts = shuffle([it[1], ...gsDecoys(it, t.items, GS_LEVELS[lv][0], lv === 'expert')]); return { s: it[0], f: t.f, top: t.name, opts, a: opts.indexOf(it[1]), fact: it[2] || '' }; });
     H.S.g = { qs, i: 0, scores: {}, lvl: lv };

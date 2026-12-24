@@ -142,7 +142,7 @@ const BY = Object.fromEntries(DEF.concat(EXTRA).map(d => [d[0], d]));
 export const SOUNDS = DEF.map(([id, name, emoji, len]) => ({ id, name, emoji, len }));
 export const soundName = id => (BY[id] ? BY[id][1] : id);
 export const soundEmoji = id => (BY[id] ? BY[id][2] : '🔊');
-const V = '20261223a', bufs = {}, loading = {};
+const V = '20261223b', bufs = {}, loading = {};
 // spoken lines (v_) are recorded by a woman (_f) and a man (_m); they take turns, so it's never the same voice twice in a row
 // (w_ lines are the game's host)
 const spoken = id => /^v_/.test(id);

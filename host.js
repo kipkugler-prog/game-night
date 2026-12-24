@@ -1,9 +1,9 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { showRules } from './rules.js?v=20261223a';
-import { connect } from './net.js?v=20261223a';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261223a';
-import { ART as PICS } from './cardart.js?v=20261223a';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261223a';
+import { showRules } from './rules.js?v=20261223b';
+import { connect } from './net.js?v=20261223b';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261223b';
+import { ART as PICS } from './cardart.js?v=20261223b';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261223b';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -286,7 +286,7 @@ function renderLobby() {
       </div>
       <div id="lplayers" class="lplayers"></div>
       <div id="cupbox"></div>
-      <div class="tonight" aria-label="Tonight’s topics"><h3>Tonight’s topics</h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
+      <div class="tonight" id="tonight" role="button" tabindex="0" aria-label="Tonight’s topics: open to see and pick topics"><h3>Tonight’s topics <small class="tonpick">Tap to see or pick</small></h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
     </section>
     <section class="menu" aria-label="Games">
       <div class="menutop"><h2 class="menuhead">Pick a game</h2><div class="mtabs" id="mtabs" role="tablist">${MENU.map((m, i) => `<button type="button" role="tab" class="mtab" data-pg="${i}" style="--mc:${m.c}">${esc(m.name)}<small>${m.ids.length}</small></button>`).join('')}</div><button type="button" class="topbtn" id="topbtn">📚 All topics</button><div class="pager"><button type="button" class="pgbtn" data-step="-1" aria-label="Previous games">‹</button><button type="button" class="pgbtn" data-step="1" aria-label="More games">›</button></div></div>
@@ -297,10 +297,12 @@ function renderLobby() {
   try { if (window.QRCode) new QRCode($('#qr'), { text: joinURL() + '?c=' + code, width: 220, height: 220, colorDark: '#1d2a24', colorLight: '#ffffff' }); else $('#qr').hidden = true; } catch (e) { $('#qr').hidden = true; }
   $('#cards').innerHTML = ORDER.map(id => {
     const g = GAMES[id], c = CARD[id] || { tag: '', need: '' }, pg = Math.max(0, MENU.findIndex(m => m.ids.includes(id)));
-    return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3><span class="gwm" aria-hidden="true">${svgIcon(id)}</span></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><div class="prow"><button type="button" class="howbtn" data-howto="${id}">How to play</button><button class="go" data-play="${id}">Play</button></div></article>`;
+    return `<article class="gcard" data-g="${id}" data-page="${pg}" style="--gc:${g.color}" title="${esc(g.blurb)}"><header><span class="gico">${svgIcon(id)}</span><h3>${esc(g.name)}</h3><span class="gwm" aria-hidden="true">${svgIcon(id)}</span></header><p class="tag">${esc(c.tag || g.blurb)}</p><p class="need">${PHONE}${esc(c.need)}</p><div class="sets">${g.settings.map(s => `<label${s.text || s.multi ? ' class="wide"' : ''}><span>${esc(SHORTLABEL[s.label] || s.label)}</span>${s.multi ? multiField(id, s) : s.text ? `<input data-k="${s.k}" id="s-${id}-${s.k}" maxlength="${s.max || 30}" placeholder="${esc(s.text)}" autocomplete="off" spellcheck="true">` : `<select data-k="${s.k}" id="s-${id}-${s.k}">${s.opts.map(([v, t]) => `<option value="${v}"${v === s.def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`}</label>`).join('')}</div><p class="why"></p><div class="prow"><button type="button" class="howbtn" data-howto="${id}">How to play</button><button class="go" data-play="${id}">Play</button></div></article>`;
   }).join('');
   $('#topbtn').onclick = showTopics;
+  $('#tonight').onclick = showTopics; $('#tonight').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showTopics(); } };
   $('#cards').onclick = e => {
+    const mb = e.target.closest('[data-multi]'); if (mb) { const [gid, k] = mb.dataset.multi.split(':'); pickMulti(gid, k); return; }
     const h = e.target.closest('[data-howto]'); if (h) { showRules(GAMES, h.dataset.howto); return; }
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
     const id = b.dataset.play, card = b.closest('.gcard'), opts = {};
@@ -392,19 +394,66 @@ $('#newroom').onclick = e => {
 boot();
 
 // a popup with every trivia topic and picture style (the lobby has no room to list them all)
+// a setting with several picks at once (e.g. tonight's topics in Guess the Symbol): a button on the card + a pop-up of tiles
+const MULTIKEY = 'gn-multi-';
+function multiGet(gid, s) {
+  const all = s.multi().map(o => o[0]);
+  let v = []; try { v = JSON.parse(localStorage.getItem(MULTIKEY + gid + '-' + s.k) || '[]'); } catch (e) {}
+  v = Array.isArray(v) ? v.filter(x => all.includes(x)) : [];
+  return v.length ? v : all;
+}
+function multiText(gid, s) { const v = multiGet(gid, s), all = s.multi(); return v.length >= all.length ? 'All ' + all.length : v.length === 1 ? all.find(o => o[0] === v[0])[1] : v.length + ' picked'; }
+function multiField(gid, s) {
+  const v = multiGet(gid, s);
+  return `<button type="button" class="multibtn" data-multi="${gid}:${s.k}" id="m-${gid}-${s.k}">${esc(multiText(gid, s))} ▸</button><input type="hidden" data-k="${s.k}" id="s-${gid}-${s.k}" value="${v.length >= s.multi().length ? 'mix' : v.join(',')}">`;
+}
+function pickMulti(gid, k, onDone) {
+  if ($('#topics')) $('#topics').remove();
+  const g = GAMES[gid], s = g.settings.find(x => x.k === k), opts = s.multi();
+  let on = new Set(multiGet(gid, s));
+  const box = document.createElement('div');
+  box.id = 'topics'; box.className = 'topics'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', s.title || s.label);
+  const draw = () => {
+    box.innerHTML = `<div class="topicsbox"><button type="button" class="topx" aria-label="Close">✕</button><h2>${esc(s.title || s.label)}</h2><p class="mpsub">${esc(g.name)}: tap the topics you want tonight. The game only uses the ones that are lit up.</p>
+      <div class="mpgrid">${opts.map(([v, name, em, n]) => `<button type="button" class="mptile" data-v="${v}" aria-pressed="${on.has(v)}"><span class="mpem">${em || ''}</span><span class="mpnm">${esc(name)}${n ? `<small>${n} symbols</small>` : ''}</span></button>`).join('')}</div>
+      <div class="mprow"><button type="button" class="mpall">${on.size >= opts.length ? 'Clear all' : 'Pick all'}</button><span class="mpcount">${on.size ? on.size + ' of ' + opts.length + ' topics' : 'Pick at least one'}</span><button type="button" class="mpdone"${on.size ? '' : ' disabled'}>Done</button></div></div>`;
+  };
+  draw();
+  document.body.appendChild(box);
+  const save = () => {
+    try { localStorage.setItem(MULTIKEY + gid + '-' + k, JSON.stringify([...on])); } catch (e) {}
+    const b = $(`#m-${gid}-${k}`), i = $(`#s-${gid}-${k}`);
+    if (b) b.textContent = multiText(gid, s) + ' ▸';
+    if (i) i.value = on.size >= opts.length ? 'mix' : [...on].join(',');
+  };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); if (onDone) onDone(); };
+  const key = e => { if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); close(); } };
+  box.onclick = e => {
+    if (e.target === box || e.target.closest('.topx')) { close(); return; }
+    const t = e.target.closest('.mptile');
+    if (t) { const v = t.dataset.v; on.has(v) ? on.delete(v) : on.add(v); draw(); if (on.size) save(); box.querySelector(`.mptile[data-v="${v}"]`).focus(); return; }
+    if (e.target.closest('.mpall')) { on = on.size >= opts.length ? new Set() : new Set(opts.map(o => o[0])); draw(); if (on.size) save(); box.querySelector('.mpall').focus(); return; }
+    if (e.target.closest('.mpdone') && on.size) { save(); close(); }
+  };
+  document.addEventListener('keydown', key);
+  (box.querySelector('.mptile') || box.querySelector('.topx')).focus();
+}
 function showTopics() {
   if ($('#topics')) return;
   const chip = (name, color, n) => `<span style="--c:${color}">${esc(name)}${n ? `<small>${Number(n).toLocaleString()}</small>` : ''}</span>`;
   const cats = arr(C && C.categories).map(c => { const d = DECKS.find(x => x.id === c.id); const n = d ? d.n : arr(C.trivia).filter(t => t.cat === c.id).length; return chip(c.name, c.color, n); }).join('');
   const styles = Object.values(PICS).map(a => chip(a.name + ' ' + a.items[0][1], a.felt[1])).join('');
   const fibs = [['Weird but true', '#7b1fa2'], ['Animals', '#2e7d32'], ['Food', '#ef6c00'], ['History', '#8d6e63'], ['Money', '#1d8a86']].map(([n, c]) => chip(n, c)).join('');
+  const symSet = GAMES.symbol && GAMES.symbol.settings.find(x => x.multi);
+  const symOn = symSet ? multiGet('symbol', symSet) : [];
+  const syms = symSet ? symSet.multi().filter(o => symOn.includes(o[0])).map(([v, name, em, n]) => chip(em + ' ' + name, '#2b8ad1', n)).join('') : '';
   const box = document.createElement('div');
   box.id = 'topics'; box.className = 'topics'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'All topics');
-  box.innerHTML = `<div class="topicsbox"><button type="button" class="topx" aria-label="Close">✕</button><h2>Tonight’s topics</h2><h3>Trivia topics <small>(Trivia Showdown, Hangman)</small></h3><p class="tchips">${cats}</p><h3>Picture styles <small>(Memory Match, Holiday Heaps)</small></h3><p class="tchips">${styles}</p><h3>Fake Out packs</h3><p class="tchips">${fibs}</p></div>`;
+  box.innerHTML = `<div class="topicsbox"><button type="button" class="topx" aria-label="Close">✕</button><h2>Tonight’s topics</h2><h3>Trivia topics <small>(Trivia Showdown, Hangman)</small></h3><p class="tchips">${cats}</p><h3>Picture styles <small>(Memory Match, Holiday Heaps)</small></h3><p class="tchips">${styles}</p><h3>Fake Out packs</h3><p class="tchips">${fibs}</p>${syms ? `<h3>Guess the Symbol <small>(tonight: ${esc(multiText('symbol', symSet))})</small></h3><p class="tchips">${syms}</p><button type="button" class="mppick">Pick tonight’s symbol topics</button>` : ''}</div>`;
   document.body.appendChild(box);
   const close = () => { box.remove(); document.removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); close(); } };
-  box.onclick = e => { if (e.target === box || e.target.closest('.topx')) close(); };
+  box.onclick = e => { if (e.target === box || e.target.closest('.topx')) close(); else if (e.target.closest('.mppick')) { close(); pickMulti('symbol', symSet.k, showTopics); } };
   document.addEventListener('keydown', key);
   box.querySelector('.topx').focus();
 }

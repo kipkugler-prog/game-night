@@ -691,3 +691,20 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .tv .qbig.gsans{color:var(--gold)}
 .tv .gsfact{margin:0}
 .tv .gsside .tvopts{margin-top:.6vh}
+
+/* several-pick settings (Guess the Symbol: tonight's topics) */
+.tv .gcard .multibtn{width:100%;font:800 1em var(--fb);text-align:left;padding:.35em .55em;border-radius:10px;border:2px solid var(--gc);background:#fff;color:#1d2330;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mpsub{margin:0 0 1em;opacity:.85;font-weight:700}
+.mpgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7em}
+.mptile{display:flex;align-items:center;gap:.6em;min-height:4.2em;padding:.6em .9em;border-radius:18px;border:3px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:800 1em var(--fb);text-align:left;cursor:pointer;opacity:.6}
+.mptile[aria-pressed=true]{opacity:1;border-color:#ffd23f;background:rgba(43,138,209,.55);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
+.mptile:focus-visible,.mprow button:focus-visible,.mppick:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.mpem{font:1.8em/1 'Noto Color Emoji',sans-serif}
+.mpnm small{display:block;font-size:.75em;opacity:.8}
+.mprow{display:flex;align-items:center;gap:1em;margin-top:1.2em}
+.mprow .mpcount{flex:1;text-align:center;font-weight:800}
+.mprow button,.mppick{font:800 1.05em var(--fb);padding:.55em 1.4em;border-radius:999px;border:0;cursor:pointer;background:rgba(255,255,255,.16);color:#fff}
+.mprow .mpdone{background:#ffd23f;color:#1d2330}.mprow .mpdone:disabled{opacity:.4;cursor:default}
+.mppick{margin-top:.8em;background:#2b8ad1}
+.tonight[role=button]{cursor:pointer;border-radius:16px}.tonight[role=button]:hover,.tonight[role=button]:focus-visible{outline:3px solid rgba(255,210,63,.6);outline-offset:6px}
+.tonight .tonpick{font:700 .6em var(--fb);opacity:.65;margin-left:.6em}

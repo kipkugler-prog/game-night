@@ -109,7 +109,7 @@ function setup() {
     ${names.length < 8 ? '<button class="btn sm" id="add" type="button" style="justify-self:start">+ Add player</button>' : ''}
     <h2>How hard?</h2>${seg('lvl', Object.entries(LEVELS).map(([id, L]) => [id, L.name, id === 'expert' ? 'type it' : L.opts + ' choices']), lvl)}
     <p class="hint" id="lvlTip">${LEVELS[lvl].tip}</p>
-    <h2>Topics</h2><p class="hint">Pick one or more.</p>
+    <h2>Tonight’s topics</h2><p class="hint">Tap as many as you like. The game only uses the ones with a check.</p>
     <div class="gen" id="gen">${TOPICS.map(t => `<button type="button" data-t="${t.id}" aria-pressed="${tops.includes(t.id)}"><span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span></button>`).join('')}</div>
     <p class="jerr" id="serr"></p>
     <button class="btn primary big" id="go" type="button">Start</button></div>`;
