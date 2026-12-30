@@ -39,10 +39,16 @@
 .who .btn{flex:1 1 130px;border-width:2px;border-color:var(--pc);color:var(--pc);font-weight:800}
 .ans{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:12px 16px;margin:0;text-align:center}
 .ans b{font:400 38px/1.1 'Patrick Hand',cursive;display:block;color:#e0702b}
+.gform{display:flex;gap:8px;flex-wrap:wrap}.gform input{flex:1 1 200px;font-weight:700;font-size:18px}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.feed li{padding:5px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700}
+.feed li.close{border-color:#e3a008;background:color-mix(in srgb,#e3a008 14%,var(--card))}
+.robo{font-size:14px;color:var(--soft);font-weight:700;margin:0}
 #over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
 </style>
 </head>
 <body>
+<script src="sketch-art.js"></script>
 <script src="qg.js"></script>
 <script>
 {
@@ -61,7 +67,14 @@ const s0 = store.get(K, {});
 let lvl = ['easy', 'medium', 'mix'].includes(s0.lvl) ? s0.lvl : 'easy';
 let turns = ['1', '2', '3'].includes(s0.turns) ? s0.turns : '2';
 let secs = ['60', '90', '120'].includes(s0.secs) ? s0.secs : '90';
-let names = Array.isArray(s0.names) && s0.names.length >= 2 ? s0.names.slice(0, 8).map(String) : ['', ''];
+let names = Array.isArray(s0.names) && s0.names.length >= 1 ? s0.names.slice(0, 8).map(String) : ['', ''];
+// the computer player: joins when only one person plays. It draws from a set of ready-made doodles and guesses on your turns.
+const ROBO = 'Robo Doodle', ART = window.SKETCH_ART || {};
+const norm = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+const isMatch = (t, w) => { const a = norm(t), b = norm(w); if (!a) return false; return a === b || a === b + 's' || a === b + 'es' || a.replace(/ /g, '') === b.replace(/ /g, '') || (b.length >= 5 && lev(a, b) <= 1); };
+const cut = (strokes, k) => { const out = []; let left = k; for (const a of strokes) { if (left <= 0) break; const n = (a.length - 2) / 2; if (n <= left) { out.push(a); left -= n; } else { out.push(a.slice(0, 2 + Math.max(1, left) * 2)); left = 0; } } return out; };
+const npts = strokes => strokes.reduce((t, a) => t + (a.length - 2) / 2, 0);
 const save = () => store.set(K, { lvl, turns, secs, names });
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = null, T = null;
@@ -74,7 +87,7 @@ $('panel').innerHTML = `
   <div><span class="lbl">Words</span>${seg('lvl', [['easy', 'Easy'], ['medium', 'Harder'], ['mix', 'Mix']], lvl)}</div>
   <div><span class="lbl">Turns to draw</span>${seg('turns', [['1', '1 each'], ['2', '2 each'], ['3', '3 each']], turns)}</div>
   <div><span class="lbl">Drawing time</span>${seg('secs', [['60', '1 min'], ['90', '1½ min'], ['120', '2 min']], secs)}</div>
-  ${help(['Two players or more, around one screen.', 'On your turn, everyone else looks away while you peek at your secret word.', 'Then draw it! No letters or numbers. Everyone else shouts out guesses.', 'When someone says the word, tap <b>Someone got it!</b> and tap who. They get 2 points and you get 1.', 'Forgot your word? Press and hold the eye button to peek.', 'Most points after everyone has drawn wins.'])}`;
+  ${help(['One player or more, around one screen. Playing alone? Robo Doodle, the computer, draws on its turns and guesses on yours.', 'On your turn, everyone else looks away while you peek at your secret word.', 'Then draw it! No letters or numbers. Everyone else shouts out guesses.', 'When someone says the word, tap <b>Someone got it!</b> and tap who. They get 2 points and you get 1.', 'Forgot your word? Press and hold the eye button to peek.', 'Most points after everyone has drawn wins.'])}`;
 
 function topHTML() {
   if (!S || !S.players.length) { $('top').innerHTML = ''; return; }
@@ -85,24 +98,27 @@ function chips(active) { if (!S) return; S.players.forEach((pl, p) => { const c 
 function setup() {
   clearInterval(T); $('over').hidden = true;
   S = { phase: 'setup', players: [] }; topHTML();
-  while (names.length < 2) names.push('');
-  $('board').innerHTML = `<div class="setup"><h2>Who's playing?</h2><p class="soft">One person draws a secret word on this screen. Everyone else shouts out guesses. Two players or more.</p>
-    <ol class="plist" id="plist">${names.map((n, i) => `<li><span class="tok" aria-hidden="true">${tok(i)}</span><input data-i="${i}" maxlength="14" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${names.length > 2 ? `<button class="x" type="button" data-rm="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`).join('')}</ol>
+  if (!names.length) names.push('');
+  $('board').innerHTML = `<div class="setup"><h2>Who's playing?</h2><p class="soft">One person draws a secret word on this screen. Everyone else shouts out guesses. Playing alone? ${esc(ROBO)} the computer plays with you.</p>
+    <ol class="plist" id="plist">${names.map((n, i) => `<li><span class="tok" aria-hidden="true">${tok(i)}</span><input data-i="${i}" maxlength="14" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${names.length > 1 ? `<button class="x" type="button" data-rm="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`).join('')}</ol>
     ${names.length < 8 ? '<button class="btn sm" id="add" type="button" style="justify-self:start">+ Add player</button>' : ''}
+    ${names.length === 1 ? `<p class="robo">🤖 ${esc(ROBO)} will play too: it draws on its turns and guesses on yours.</p>` : ''}
     <button class="btn primary big" id="go" type="button">Start</button></div>`;
-  status('Two players or more, one screen.');
+  status('One player or more, one screen.');
 }
 function start() {
-  const pl = names.map((n, i) => ({ name: (n || '').trim() || `Player ${i + 1}`, score: 0 }));
+  const pl = names.map((n, i) => ({ name: (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`), score: 0 }));
+  if (pl.length === 1) pl.push({ name: ROBO, score: 0, bot: true });
   let order = []; for (let k = 0; k < +turns; k++) order = order.concat(pl.map((_, i) => i));
   const list = lvl === 'medium' ? WORDS.medium : lvl === 'mix' ? WORDS.easy.concat(WORDS.medium) : WORDS.easy;
-  S = { players: pl, order, k: 0, words: shuffle(list.slice()), wi: 0 }; topHTML();
+  S = { players: pl, order, k: 0, words: shuffle(list.slice()), wi: 0, art: shuffle(Object.keys(ART)), ai: 0 }; topHTML();
   turn();
 }
 const nextWord = () => S.words[S.wi++ % S.words.length];
 function turn() {
   clearInterval(T);
   const p = S.order[S.k];
+  if (S.players[p].bot) return roboDraw(p);
   S.phase = 'hide'; S.cur = { p, word: nextWord(), skips: 1, strokes: [], ink: 0, pen: 1 };
   chips(p);
   $('board').innerHTML = `<div class="play"><div class="secret"><h2><span style="color:${colorOf(p)}">${esc(nameOf(p))}</span>, it's your turn to draw!</h2><p class="soft">Everyone else, look away from the screen.</p><button class="btn primary big" id="show" type="button">I'm ${esc(nameOf(p))}. Show my word</button></div></div>`;
@@ -116,14 +132,15 @@ function showWord() {
 function drawScreen() {
   S.phase = 'draw'; const C = S.cur; C.end = Date.now() + +secs * 1000;
   const others = S.players.map((_, i) => i).filter(i => i !== C.p);
-  $('board').innerHTML = `<div class="play"><div class="dtop"><b><span style="color:${colorOf(C.p)}">${esc(nameOf(C.p))}</span> is drawing. Guess out loud!</b><span class="clock" id="clock">${secs}</span></div>
+  $('board').innerHTML = `<div class="play"><div class="dtop"><b><span style="color:${colorOf(C.p)}">${esc(nameOf(C.p))}</span> is drawing. ${others.every(i => S.players[i].bot) ? '🤖 Robo Doodle is guessing!' : 'Guess out loud!'}</b><span class="clock" id="clock">${secs}</span></div>
     <canvas id="pad" width="1000" height="1000" aria-label="Drawing pad"></canvas>
     <div class="tools">${INK.map((c, i) => `<button type="button" class="ink" data-ink="${i}" style="--ic:${c}" aria-label="${INKN[i]}" aria-pressed="${i === C.ink}"></button>`).join('')}
       ${PEN.map((w, i) => `<button type="button" class="pen" data-pen="${i}" aria-label="${['Thin', 'Medium', 'Thick'][i]} brush" aria-pressed="${i === C.pen}"><i style="--d:${[6, 11, 18][i]}px"></i></button>`).join('')}
       <button class="btn sm" id="undo" type="button">Undo</button><button class="btn sm" id="clear" type="button">Clear</button>
       <button class="btn sm peek" id="peek" type="button" aria-label="Hold to peek at the word">👁 Hold to peek</button></div>
     <p class="peekw" id="peekw" aria-live="polite"></p>
-    <div><span class="lbl">Someone got it! Tap who:</span><div class="who">${others.map(i => `<button class="btn" type="button" data-got="${i}" style="--pc:${colorOf(i)}">${esc(nameOf(i))}</button>`).join('')}</div></div>
+    ${S.players.some(p => p.bot) ? `<ul class="feed" id="feed" aria-live="polite"></ul>` : ''}
+    ${others.some(i => !S.players[i].bot) ? `<div><span class="lbl">Someone got it! Tap who:</span><div class="who">${others.filter(i => !S.players[i].bot).map(i => `<button class="btn" type="button" data-got="${i}" style="--pc:${colorOf(i)}">${esc(nameOf(i))}</button>`).join('')}</div></div>` : ''}
     <button class="btn" id="giveup" type="button">Nobody got it</button></div>`;
   setupPad();
   T = setInterval(tick, 250); tick();
@@ -133,7 +150,39 @@ function tick() {
   if (S.phase !== 'draw') { clearInterval(T); return; }
   const left = Math.max(0, Math.ceil((S.cur.end - Date.now()) / 1000)), el = $('clock');
   if (el) { el.textContent = left; el.classList.toggle('low', left <= 10); }
-  if (left <= 0) reveal(-1, true);
+  if (left <= 0) return reveal(-1, true);
+  const C = S.cur, frac = 1 - (C.end - Date.now()) / (+secs * 1000);
+  if (C.robo) { // the computer draws its doodle a bit at a time over the first 60% of the time
+    const k = Math.ceil(C.total * Math.min(1, frac / .6)); if (k !== C.shown) { C.shown = k; C.strokes = cut(C.art, k); paint($('pad'), C.strokes); }
+    return;
+  }
+  const bot = S.players.findIndex(p => p.bot);
+  if (bot >= 0 && bot !== C.p && Date.now() >= (C.nextGuess || 0)) { // the computer guesses while you draw
+    C.nextGuess = Date.now() + 5000 + Math.random() * 4000;
+    if (!C.strokes.length || frac < .12) return;
+    const right = Math.random() < (frac > .6 ? .45 : frac > .3 ? .22 : .08);
+    if (right) { say(`${ROBO}: Is it ${C.word}?`, true); setTimeout(() => { if (S.phase === 'draw' && S.cur === C) reveal(bot); }, 1200); C.nextGuess = Infinity; return; }
+    let w; do w = WORDS.easy[Math.floor(Math.random() * WORDS.easy.length)]; while (w === C.word);
+    say(`${ROBO}: ${w}?`);
+  }
+}
+function say(t, close) { const f = $('feed'); if (!f) return; const li = document.createElement('li'); li.textContent = t; if (close) li.className = 'close'; f.prepend(li); while (f.children.length > 6) f.lastChild.remove(); }
+function roboDraw(p) {
+  clearInterval(T);
+  const word = S.art[S.ai++ % S.art.length], art = ART[word] || [];
+  S.phase = 'draw'; S.cur = { p, word, robo: true, art, total: npts(art), shown: 0, strokes: [], end: Date.now() + +secs * 1000 };
+  const me = S.players.findIndex(x => !x.bot);
+  chips(p);
+  $('board').innerHTML = `<div class="play"><div class="dtop"><b>🤖 <span style="color:${colorOf(p)}">${esc(ROBO)}</span> is drawing. What is it?</b><span class="clock" id="clock">${secs}</span></div>
+    <canvas id="pad" width="1000" height="1000" style="cursor:default" aria-label="The computer's drawing"></canvas>
+    <form class="gform" id="gf"><input id="guess" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type your guess" aria-label="Your guess"><button class="btn primary" type="submit">Guess</button></form>
+    <ul class="feed" id="feed" aria-live="polite"></ul>
+    <button class="btn" id="giveup" type="button">I give up</button></div>`;
+  paint($('pad'), []);
+  S.cur.me = me;
+  T = setInterval(tick, 250); tick();
+  setTimeout(() => { const i = $('guess'); if (i) i.focus({ preventScroll: true }); }, 30);
+  status(`Turn ${S.k + 1} of ${S.order.length}. Type what you think it is.`);
 }
 function paint(cv, strokes) {
   const ctx = cv.getContext('2d'), s = cv.width / 1000;
@@ -157,6 +206,7 @@ function reveal(p, timeUp) {
   if (p >= 0) { S.players[p].score += 2; S.players[C.p].score += 1; }
   chips(-1);
   const last = S.k + 1 >= S.order.length;
+  if (C.robo) C.strokes = C.art;
   $('board').innerHTML = `<div class="play"><h2>${p >= 0 ? `<span style="color:${colorOf(p)}">${esc(nameOf(p))}</span> got it!` : timeUp ? "Time's up!" : 'Nobody got it this time.'}</h2>
     <p class="ans"><small>The word was</small><b>${esc(C.word)}</b></p>
     <canvas id="pad" width="600" height="600" style="max-width:340px" aria-label="The drawing"></canvas>
@@ -195,6 +245,13 @@ $('board').addEventListener('click', e => {
     if (id === 'giveup') return reveal(-1);
   }
   if (id === 'nextt') { S.k++; if (S.k >= S.order.length) finish(); else turn(); }
+});
+$('board').addEventListener('submit', e => {
+  e.preventDefault(); if (!S || S.phase !== 'draw' || !S.cur.robo) return;
+  const i = $('guess'), t = i.value.trim(); if (!t) return; i.value = '';
+  if (isMatch(t, S.cur.word)) return reveal(S.cur.me);
+  const close = norm(S.cur.word).length >= 4 && lev(norm(t), norm(S.cur.word)) <= 2;
+  say(close ? `${t}: so close!` : `${t}: not it`, close); i.focus({ preventScroll: true });
 });
 $('board').addEventListener('input', e => { const i = e.target.dataset.i; if (i != null && S && S.phase === 'setup') { names[+i] = e.target.value.trim(); save(); } });
 $('new').addEventListener('click', setup);

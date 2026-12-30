@@ -1,5 +1,5 @@
 // "How to play": short steps for every game, shown on the TV (each game card, and during a game) and on phones.
-import { esc } from './common.js?v=20261223b';
+import { esc } from './common.js?v=20261230a';
 export const RULES = {
   trivia: ['A question pops up on the TV with answers to choose from.', 'Everyone taps an answer on their phone at the same time.', 'A right answer scores 500 to 1,000 points. The faster you are, the more you get.', 'Most points after the last question wins.'],
   idea: ['The TV shows a description of an idea.', 'Tap the idea it describes on your phone.', 'Faster right answers score more. Most points wins.'],
@@ -10,6 +10,7 @@ export const RULES = {
   quip: ['You get funny prompts on your phone. Type the funniest answer you can.', 'Two people get the same prompt, and the TV shows both answers.', 'Everyone else votes for their favorite.', 'More votes means more points. Win every vote for a bonus!'],
   doodle: ['Everyone gets a secret silly thing to draw on their phone.', 'The TV shows one drawing at a time. Type a fake title for it.', 'Then everyone tries to pick the real title.', 'Score 1,000 for finding the real one. The artist gets 500 for each person who does. You get 500 when someone picks your fake.'],
   sketch: ['One person gets a secret word and draws it on their phone. The drawing shows up on the TV as they draw.', 'Everyone else types guesses on their phone, as many as they like. Or shout it out, and the artist taps your name.', 'Guess faster for more points. The artist gets 200 for every person who guesses it.', 'Stuck? Letters start showing up on the TV halfway through.', 'Everyone takes a turn drawing. Most points wins.'],
+  vote: ['Everyone votes on their phone.', 'Most votes wins. If there is a tie, the TV picks one of the tied ones.', 'The winner starts right away.'],
   symbol: ['Before you start, tap Topics on the game card to pick tonight’s topics (flags, signs, music, money and more).', 'A symbol pops up on the TV. Tap what it stands for on your phone.', 'Faster right answers score more. Expert gives you 8 choices that look alike.', 'Most points wins.'],
   hang: ['The TV shows a secret word as blanks.', 'Everyone taps a letter. The letter picked most gets tried.', 'Seven misses and the word is lost.', 'Know the word? Type it to solve it for big points.'],
   match: ['The cards are face down on the TV, and each has a number.', 'On your turn, tap two numbers on your phone to flip those cards.', 'If they match, you score and go again.', 'If not, they flip back. Remember where they were!', 'Most pairs wins.'],
@@ -30,7 +31,7 @@ export const rulesHTML = id => `<ol class="howsteps">${(RULES[id] || []).map(s =
 export function showRules(games, id = '') {
   document.querySelector('#howto')?.remove();
   const box = document.createElement('div'); box.id = 'howto'; box.className = 'howto'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'How to play');
-  const back = document.activeElement, ids = Object.keys(games).filter(k => RULES[k]);
+  const back = document.activeElement, ids = Object.keys(games).filter(k => RULES[k] && !games[k].hidden);
   const draw = g => {
     box.innerHTML = `<div class="howbox"><p class="howk">How to play</p><h2>${esc(g ? games[g].name : 'Pick a game')}</h2>${g ? rulesHTML(g) : `<div class="howlist">${ids.map(k => `<button type="button" data-how="${k}" style="--gc:${games[k].color}">${esc(games[k].name)}</button>`).join('')}</div>`}<div class="howbar">${!id && g ? '<button type="button" class="ghost" data-how="">All games</button>' : ''}<button type="button" class="go" data-close>Got it!</button></div></div>`;
     box.querySelector('[data-close]').focus({ preventScroll: true });

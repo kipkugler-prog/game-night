@@ -1,10 +1,11 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261223b';
-import './guess-symbol-data.js?v=20261223b';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261223b';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261223b';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261223b';
+import { CARD_GAMES } from './cardgames.js?v=20261230a';
+import './sketch-art.js?v=20261230a';
+import './guess-symbol-data.js?v=20261230a';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261230a';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261230a';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261230a';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -276,21 +277,24 @@ function skAward(H, u, how) {
   if (skGuessers(H, g).every(x => obj(g.got)[x])) sketch.reveal(H);
   return true;
 }
+const SKART = () => window.SKETCH_ART || {};
+const skCut = (strokes, k) => { const out = []; let left = k; for (const a of arr(strokes)) { if (left <= 0) break; const n = (a.length - 2) / 2; if (n <= left) { out.push(a); left -= n; } else { out.push(a.slice(0, 2 + Math.max(1, left) * 2)); left = 0; } } return out; };
 const sketch = {
   id: 'sketch', name: 'Guess My Doodle', color: '#e0702b', live: true, livePhase: 'draw',
   blurb: 'One person draws a secret word on their phone while everyone else races to guess it. Works with just 2 people.',
   settings: [{ k: 'words', label: 'Words', opts: [['easy', 'Easy'], ['medium', 'Harder'], ['mix', 'Mix']], def: 'easy' }, { k: 'turns', label: 'Turns', opts: [[1, '1'], [2, '2'], [3, '3']], def: 2 }],
   check: (C, ps) => ps.length >= 1 ? '' : 'Needs at least 2 players.',
   start(H, o) {
-    const people = H.online().filter(p => !p.bot).map(p => p.uid);
+    const people = H.online().map(p => p.uid); // robots take drawing turns too (they draw ready-made doodles)
     let order = []; for (let k = 0; k < (+o.turns || 2); k++) order = order.concat(shuffle(people));
     const list = o.words === 'medium' ? SK_WORDS.medium : o.words === 'mix' ? SK_WORDS.easy.concat(SK_WORDS.medium) : SK_WORDS.easy;
-    H.S.g = { order, i: 0, round: 0, scores: {}, words: shuffle(list).slice(0, order.length * 3 + 3), secs: +o.secs || 80 };
+    H.S.g = { order, i: 0, round: 0, scores: {}, words: shuffle(list).slice(0, order.length * 3 + 3), art: shuffle(Object.keys(SKART())), secs: +o.secs || 80 };
     this.pickPhase(H);
   },
   pickPhase(H) {
     const g = H.S.g; g.drawer = g.order[g.i]; g.word = ''; g.got = {}; g.gains = {};
-    const opts = g.words.slice(g.i * 3, g.i * 3 + 3);
+    const bot = obj(H.P[g.drawer]).bot && arr(g.art).length;
+    const opts = bot ? [g.art[(g.i * 3) % g.art.length], g.art[(g.i * 3 + 1) % g.art.length], g.art[(g.i * 3 + 2) % g.art.length]] : g.words.slice(g.i * 3, g.i * 3 + 3);
     H.phase('pick', { dur: 20, expect: [g.drawer], view: { drawer: g.drawer, opts, n: g.i + 1, of: g.order.length } });
   },
   reveal(H) { const g = H.S.g; H.phase('reveal', { auto: 8, view: { drawer: g.drawer, word: g.word, gains: obj(g.gains), n: g.i + 1, of: g.order.length } }); },
@@ -320,6 +324,11 @@ const sketch = {
   },
   onTick(H) {
     const S = H.S, g = S.g; if (S.game !== 'sketch' || S.phase !== 'draw') return false;
+    if (obj(H.P[g.drawer]).bot) { // a robot draws its ready-made doodle a bit at a time over the first 60% of the time
+      skFresh(g); const art = arr(SKART()[g.word]), total = art.reduce((t, a) => t + (a.length - 2) / 2, 0);
+      const f = 1 - Math.max(0, (S.deadline - H.now()) / (S.dur * 1000)), k = Math.ceil(total * Math.min(1, f / .6));
+      if (SK.k !== k) { SK.k = k; SK.s = skCut(art, k); skPaint(); }
+    }
     const el = document.querySelector('#skword'); if (!el) return false;
     const frac = 1 - Math.max(0, (S.deadline - H.now()) / (S.dur * 1000)), h = skHint(g, frac);
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
@@ -1743,7 +1752,40 @@ const idea = Object.assign(Object.create(trivia), {
   }
 });
 
-export const GAMES = { trivia, mash, survey, truths, idea, fibs, quip, doodle, sketch, symbol, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
+// ---------- Everyone votes (pick the next game, or one more topic, by phone vote; not on the menu) ----------
+const vote = {
+  id: 'vote', name: 'Everyone votes', color: '#f5a623', hidden: true, settings: [],
+  blurb: 'Everyone votes on their phone. Most votes wins.',
+  check: () => '',
+  start(H, o) {
+    const opts = arr(o.opts).slice(0, 10);
+    H.S.g = { kind: o.kind, opts, then: o.then || null, scores: {} };
+    H.phase('vote', { dur: 25, expect: H.online().filter(p => !p.bot).map(p => p.uid), view: { kind: o.kind, title: o.title, sub: o.sub || '', names: opts.map(x => x.name), em: opts.map(x => x.em || '') } });
+  },
+  next(H) {
+    const S = H.S, g = S.g;
+    if (S.phase === 'vote') {
+      const counts = g.opts.map(() => 0);
+      for (const v of Object.values(H.inputs)) { const a = obj(v).a; if (a != null && counts[a] != null) counts[a]++; }
+      const top = Math.max(...counts), tied = counts.map((c, i) => c === top ? i : -1).filter(i => i >= 0);
+      return H.phase('won', { auto: 6, view: { ...S.view, counts, win: pick(tied), tie: tied.length > 1 && top > 0, none: top === 0 } });
+    }
+    if (S.phase === 'won') g.launch = { win: S.view.win };
+  },
+  tv(S) {
+    const v = S.view, names = arr(v.names), em = arr(v.em), counts = arr(v.counts), won = S.phase === 'won';
+    const tiles = names.map((n, i) => `<li class="vtile${won && i === v.win ? ' win' : ''}${won && i !== v.win ? ' lose' : ''}" style="--ac:${ANS[i].c}"><b>${ANS[i].k}</b>${em[i] ? `<span class="vem">${esc(em[i])}</span>` : ''}<span class="vnm">${esc(n)}</span>${won ? `<span class="vct">${counts[i] || 0} vote${counts[i] === 1 ? '' : 's'}</span>` : ''}</li>`).join('');
+    if (!won) return `<div class="center vote">${kicker(v.kind === 'topic' ? 'Everyone votes · one more topic' : 'Everyone votes')}${big(v.title)}${v.sub ? `<p class="sub">${esc(v.sub)}</p>` : ''}<ul class="vtiles n${names.length}">${tiles}</ul></div>`;
+    const line = v.none ? 'Nobody voted, so the TV picked' : v.tie ? 'It was a tie, so the TV picked' : 'Most votes';
+    return `<div class="center vote">${kicker(line)}${big(`${em[v.win] ? em[v.win] + ' ' : ''}${names[v.win]}!`, 'huge')}<p class="sub">${v.kind === 'topic' ? 'Added to tonight’s topics. Starting the game…' : 'Starting it now…'}</p><ul class="vtiles n${names.length}">${tiles}</ul></div>`;
+  },
+  phone(S, me, mine) {
+    const v = S.view, names = arr(v.names), em = arr(v.em);
+    if (S.phase === 'vote') return choicesPhone(names.map((n, i) => (em[i] ? em[i] + ' ' : '') + n), { mine, q: v.title, kick: 'Vote! Most votes wins' });
+    return lookTV(`${names[v.win]} wins the vote!`, v.kind === 'topic' ? 'It’s added to tonight’s topics.' : 'Get ready to play!');
+  }
+};
+export const GAMES = { trivia, vote, mash, survey, truths, idea, fibs, quip, doodle, sketch, symbol, match, heaps, eights, fish, dots, four, hang, ...CARD_GAMES };
 export const ORDER = ['trivia', 'survey', 'truths', 'mash', 'fibs', 'quip', 'doodle', 'sketch', 'symbol', 'idea', 'match', 'heaps', 'eights', 'fish', 'dots', 'four', 'hang', 'handfoot', 'spades', 'golf', 'war', 'lineup', 'speed'];
 
 // ---------- Robot players ----------
@@ -1789,7 +1831,7 @@ doodle.bot = function (H, u) {
   if (S.phase === 'title') return S.view.artist === u ? null : later({ t: pick(BOT_TITLES) }, 6, 14);
   return undefined;
 };
-sketch.bot = () => null;
+sketch.bot = (H, u) => H.S.phase === 'pick' && u === H.S.g.drawer ? later({ a: Math.floor(Math.random() * 3), t: H.now() }, 2, 4) : null;
 sketch.botLive = function (H, u) {
   const S = H.S, g = S.g; if (obj(g.got)[u] || u === g.drawer) return null;
   const f = 1 - Math.max(0, (S.deadline - H.now()) / (S.dur * 1000));

@@ -1,9 +1,9 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { showRules } from './rules.js?v=20261223b';
-import { connect } from './net.js?v=20261223b';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261223b';
-import { ART as PICS } from './cardart.js?v=20261223b';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261223b';
+import { showRules } from './rules.js?v=20261230a';
+import { connect } from './net.js?v=20261230a';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261230a';
+import { ART as PICS } from './cardart.js?v=20261230a';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261230a';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -200,7 +200,9 @@ function toLobby() {
 }
 function advance() {
   if (S.game === 'lobby' || S.phase === 'final' || advancing === S.key) return;
-  advancing = S.key; GAMES[S.game].next(H); commit();
+  advancing = S.key; GAMES[S.game].next(H);
+  if (S.game === 'vote' && S.g && S.g.launch) { afterVote(); return; }
+  commit();
 }
 
 // ---------- timing ----------
@@ -250,8 +252,8 @@ function render() {
   if (S.phase === 'final') {
     const g = GAMES[S.game], scores = obj(S.view && S.view.scores), won = Object.values(scores).some(v => v > 0);
     const confetti = won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 7) * .22}s;--r:${(i * 53) % 360}deg;--c:${['#ffd23f', '#45c6bf', '#ff7aa8', '#ffffff', '#ffa94d', '#b9a3ff'][i % 6]}"></i>`).join('')}</div>` : '';
-    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick${S.view && S.view.kick ? ' won' : ''}">${esc((S.view && S.view.kick) || g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}<button class="go big" id="tolobby">Back to the game menu</button></div></div>`;
-    $('#tolobby').onclick = toLobby; renderProgress(); if (g.onFinal) g.onFinal(S); return;
+    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick${S.view && S.view.kick ? ' won' : ''}">${esc((S.view && S.view.kick) || g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}${pickMode === 'vote' ? '<button class="go big" id="votenext">🗳️ Vote on the next game</button>' : ''}<button class="go big${pickMode === 'vote' ? ' ghost' : ''}" id="tolobby">Back to the game menu</button></div></div>`;
+    $('#tolobby').onclick = toLobby; if ($('#votenext')) $('#votenext').onclick = () => { toLobby(); startVote(); }; renderProgress(); if (g.onFinal) g.onFinal(S); return;
   }
   $('#stage').innerHTML = `<div class="anim${again ? ' still' : ''}" data-phase="${esc(S.phase)}" style="--gc:${game.color}">${game.tv(S, P) || ''}</div>`;
   after(); renderProgress();
@@ -286,6 +288,7 @@ function renderLobby() {
       </div>
       <div id="lplayers" class="lplayers"></div>
       <div id="cupbox"></div>
+      <div class="votebar" id="votebar"><div class="pickmode" id="pickmode" role="group" aria-label="Who picks the game?"><span>Who picks the game?</span><button type="button" data-mode="tv">📺 The TV picks</button><button type="button" data-mode="vote">🗳️ Everyone votes</button></div><p id="votehint"></p><button type="button" class="go" id="startvote">🗳️ Start the vote</button></div>
       <div class="tonight" id="tonight" role="button" tabindex="0" aria-label="Tonight’s topics: open to see and pick topics"><h3>Tonight’s topics <small class="tonpick">Tap to see or pick</small></h3><p><span style="--c:#c2185b">Movies</span><span style="--c:#3b6fd8">Disney</span><span style="--c:#d32f2f">Marvel</span><span style="--c:#222b45">Star Wars</span><span style="--c:#f28c28">Kids Corner</span><span style="--c:#2e7d32">Science</span><span style="--c:#a0522d">Stick of Joseph</span><span style="--c:#1d8a86">Cards</span></p></div>
     </section>
     <section class="menu" aria-label="Games">
@@ -305,11 +308,13 @@ function renderLobby() {
     const mb = e.target.closest('[data-multi]'); if (mb) { const [gid, k] = mb.dataset.multi.split(':'); pickMulti(gid, k); return; }
     const h = e.target.closest('[data-howto]'); if (h) { showRules(GAMES, h.dataset.howto); return; }
     const b = e.target.closest('[data-play]'); if (!b || b.disabled) return;
-    const id = b.dataset.play, card = b.closest('.gcard'), opts = {};
-    $$('select', card).forEach(s => { opts[s.dataset.k] = isNaN(+s.value) ? s.value : +s.value; });
-    $$('input[data-k]', card).forEach(s => { opts[s.dataset.k] = s.value.trim(); });
-    startGame(id, opts);
+    const id = b.dataset.play, card = b.closest('.gcard');
+    if (pickMode === 'vote') { voteSet.has(id) ? voteSet.delete(id) : voteSet.add(id); markVote(); return; }
+    play(id, cardOpts(card));
   };
+  $('#pickmode').onclick = e => { const x = e.target.closest('[data-mode]'); if (!x) return; pickMode = x.dataset.mode; try { localStorage.setItem('gn-pick-mode', pickMode); } catch (e2) {} markVote(); };
+  $('#startvote').onclick = startVote;
+  markVote();
   // a link like tv.html?game=memory (from the Game Closet) points at one game
   const want = new URLSearchParams(location.search).get('game');
   if (want && /^[a-z]+$/.test(want)) { const c = $(`.gcard[data-g="${want}"]`); if (c) { c.classList.add('want'); menuPage = +c.dataset.page; } }
@@ -382,6 +387,7 @@ $('#stage').addEventListener('click', e => {
 $('#next').onclick = () => { if (S.game !== 'lobby') { advancing = ''; advance(); } };
 $('#end').onclick = e => {
   const b = e.currentTarget;
+  if (b.dataset.arm && S.game === 'vote') { delete b.dataset.arm; b.textContent = 'End game'; toLobby(); return; }
   if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'End game'; if (GAMES[S.game].end) GAMES[S.game].end(H); else if (S.g && S.g.scores) H.finish(); else S.phase = 'final'; commit(); }
   else { b.dataset.arm = '1'; b.textContent = 'Tap again to end'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'End game'; }, 3000); }
 };
@@ -394,6 +400,66 @@ $('#newroom').onclick = e => {
 boot();
 
 // a popup with every trivia topic and picture style (the lobby has no room to list them all)
+// ---------- who picks the game: the TV (tap Play) or everyone (a phone vote) ----------
+let pickMode = (() => { try { return localStorage.getItem('gn-pick-mode') === 'vote' ? 'vote' : 'tv'; } catch (e) { return 'tv'; } })();
+const voteSet = new Set();
+function cardOpts(card) {
+  const opts = {};
+  $$('select', card).forEach(s => { opts[s.dataset.k] = isNaN(+s.value) ? s.value : +s.value; });
+  $$('input[data-k]', card).forEach(s => { opts[s.dataset.k] = s.value.trim(); });
+  return opts;
+}
+const playable = card => { const b = $('[data-play]', card); return b && !b.disabled; };
+function voteCands() {
+  const mine = [...voteSet].map(id => $(`.gcard[data-g="${id}"]`)).filter(c => c && playable(c));
+  return (mine.length >= 2 ? mine : $$('.gcard[data-page]').filter(c => +c.dataset.page === menuPage && playable(c))).slice(0, 8);
+}
+function markVote() {
+  if (!$('#cards')) return;
+  for (const x of $$('#pickmode [data-mode]')) x.setAttribute('aria-pressed', x.dataset.mode === pickMode);
+  $('#votehint').hidden = $('#startvote').hidden = pickMode !== 'vote'; $('#votebar').classList.toggle('on', pickMode === 'vote');
+  document.body.classList.toggle('votemode', pickMode === 'vote');
+  for (const card of $$('.gcard[data-g]')) {
+    const b = $('[data-play]', card), on = voteSet.has(card.dataset.g);
+    card.classList.toggle('invote', pickMode === 'vote' && on);
+    b.textContent = pickMode === 'vote' ? (on ? '✓ Voting' : '＋ Vote') : 'Play';
+  }
+  const n = [...voteSet].filter(id => { const c = $(`.gcard[data-g="${id}"]`); return c && playable(c); }).length;
+  $('#votehint').textContent = n >= 2 ? `${n} games in the vote. Everyone picks one on their phone.` : n === 1 ? 'Add one more game with ＋ Vote, or start now to vote on every game on this page.' : 'Tap ＋ Vote on the games you want, or start now to vote on every game on this page.';
+}
+function startVote() {
+  if (S.game !== 'lobby') return;
+  const cards = voteCands();
+  if (cards.length < 2) { if ($('#votehint')) $('#votehint').textContent = 'Not enough games can be played right now. Check that players have joined.'; return; }
+  const optsById = Object.fromEntries(cards.map(c => [c.dataset.g, cardOpts(c)]));
+  startGame('vote', { kind: 'game', title: 'Which game should we play next?', opts: cards.map(c => ({ id: c.dataset.g, name: GAMES[c.dataset.g].name })), then: { optsById } });
+}
+const multiVoteOn = (gid, s) => { try { return localStorage.getItem(MULTIKEY + 'vote-' + gid + '-' + s.k) === '1'; } catch (e) { return false; } };
+// a game with "vote on one more topic" turned on starts with a topic vote first
+function topicVote(id, opts) {
+  const g = GAMES[id], s = g && g.settings.find(x => x.multi); if (!s || opts._voted || !multiVoteOn(id, s)) return false;
+  const on = multiGet(id, s), rest = s.multi().filter(o => !on.includes(o[0])); if (!rest.length) return false;
+  startGame('vote', { kind: 'topic', title: 'Vote for one more topic!', sub: `Tonight’s topics so far: ${s.multi().filter(o => on.includes(o[0])).map(o => o[1]).join(', ')}`, opts: rest.slice(0, 8).map(([v, name, em]) => ({ id: v, name, em })), then: { id, k: s.k, opts } });
+  return true;
+}
+function play(id, opts) { if (!topicVote(id, opts)) return startGame(id, opts); }
+async function afterVote() {
+  const g = S.g, w = g.opts[g.launch.win], then = obj(g.then);
+  if (!w) { toLobby(); return; }
+  if (g.kind === 'topic') {
+    const s = GAMES[then.id].settings.find(x => x.k === then.k), on = multiGet(then.id, s).concat(w.id);
+    try { localStorage.setItem(MULTIKEY + then.id + '-' + then.k, JSON.stringify(on)); } catch (e) {}
+    S.game = 'lobby';
+    await startGame(then.id, { ...obj(then.opts), [then.k]: on.length >= s.multi().length ? 'mix' : on.join(','), _voted: 1 });
+  } else {
+    S.game = 'lobby';
+    const opts = obj(obj(then.optsById)[w.id]);
+    if (topicVote(w.id, opts)) return;
+    await startGame(w.id, opts);
+  }
+  if (S.game === 'lobby') toLobby();
+}
+
 // a setting with several picks at once (e.g. tonight's topics in Guess the Symbol): a button on the card + a pop-up of tiles
 const MULTIKEY = 'gn-multi-';
 function multiGet(gid, s) {
@@ -402,7 +468,7 @@ function multiGet(gid, s) {
   v = Array.isArray(v) ? v.filter(x => all.includes(x)) : [];
   return v.length ? v : all;
 }
-function multiText(gid, s) { const v = multiGet(gid, s), all = s.multi(); return v.length >= all.length ? 'All ' + all.length : v.length === 1 ? all.find(o => o[0] === v[0])[1] : v.length + ' picked'; }
+function multiText(gid, s) { const v = multiGet(gid, s), all = s.multi(); return (v.length >= all.length ? 'All ' + all.length : v.length === 1 ? all.find(o => o[0] === v[0])[1] : v.length + ' picked') + (multiVoteOn(gid, s) && v.length < all.length ? ' + vote' : ''); }
 function multiField(gid, s) {
   const v = multiGet(gid, s);
   return `<button type="button" class="multibtn" data-multi="${gid}:${s.k}" id="m-${gid}-${s.k}">${esc(multiText(gid, s))} ▸</button><input type="hidden" data-k="${s.k}" id="s-${gid}-${s.k}" value="${v.length >= s.multi().length ? 'mix' : v.join(',')}">`;
@@ -416,6 +482,7 @@ function pickMulti(gid, k, onDone) {
   const draw = () => {
     box.innerHTML = `<div class="topicsbox"><button type="button" class="topx" aria-label="Close">✕</button><h2>${esc(s.title || s.label)}</h2><p class="mpsub">${esc(g.name)}: tap the topics you want tonight. The game only uses the ones that are lit up.</p>
       <div class="mpgrid">${opts.map(([v, name, em, n]) => `<button type="button" class="mptile" data-v="${v}" aria-pressed="${on.has(v)}"><span class="mpem">${em || ''}</span><span class="mpnm">${esc(name)}${n ? `<small>${n} symbols</small>` : ''}</span></button>`).join('')}</div>
+      <button type="button" class="mpvote" aria-pressed="${multiVoteOn(gid, s)}">🗳️ Before the game starts, everyone votes on their phone to add one more topic</button>
       <div class="mprow"><button type="button" class="mpall">${on.size >= opts.length ? 'Clear all' : 'Pick all'}</button><span class="mpcount">${on.size ? on.size + ' of ' + opts.length + ' topics' : 'Pick at least one'}</span><button type="button" class="mpdone"${on.size ? '' : ' disabled'}>Done</button></div></div>`;
   };
   draw();
@@ -432,6 +499,7 @@ function pickMulti(gid, k, onDone) {
     if (e.target === box || e.target.closest('.topx')) { close(); return; }
     const t = e.target.closest('.mptile');
     if (t) { const v = t.dataset.v; on.has(v) ? on.delete(v) : on.add(v); draw(); if (on.size) save(); box.querySelector(`.mptile[data-v="${v}"]`).focus(); return; }
+    if (e.target.closest('.mpvote')) { const v = !multiVoteOn(gid, s); try { localStorage.setItem(MULTIKEY + 'vote-' + gid + '-' + k, v ? '1' : '0'); } catch (x) {} draw(); save(); box.querySelector('.mpvote').focus(); return; }
     if (e.target.closest('.mpall')) { on = on.size >= opts.length ? new Set() : new Set(opts.map(o => o[0])); draw(); if (on.size) save(); box.querySelector('.mpall').focus(); return; }
     if (e.target.closest('.mpdone') && on.size) { save(); close(); }
   };

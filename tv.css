@@ -708,3 +708,37 @@ body:not([data-game="lobby"]) #shelflink{display:none}
 .mppick{margin-top:.8em;background:#2b8ad1}
 .tonight[role=button]{cursor:pointer;border-radius:16px}.tonight[role=button]:hover,.tonight[role=button]:focus-visible{outline:3px solid rgba(255,210,63,.6);outline-offset:6px}
 .tonight .tonpick{font:700 .6em var(--fb);opacity:.65;margin-left:.6em}
+
+/* who picks the game: the TV or everyone (phone vote) */
+.pickmode{display:flex;flex-wrap:wrap;align-items:center;gap:.3em;flex:1 1 100%;font:700 clamp(14px,1vw,28px) var(--fb);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:.2em}
+.pickmode span{padding:0 .5em 0 .7em;opacity:.8}
+.pickmode button{font:inherit;color:#fff;background:transparent;border:0;border-radius:999px;padding:.35em .9em;cursor:pointer}
+.pickmode button[aria-pressed=true]{background:#ffd23f;color:#1d2330}
+.pickmode button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.votebar{display:flex;flex-wrap:wrap;align-items:center;gap:.6em .8em;margin:1.2vh 0 0;padding:.6em;border-radius:18px;font:700 clamp(14px,1vw,28px) var(--fb);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
+.votebar.on{background:rgba(255,210,63,.12);border-color:rgba(255,210,63,.45)}
+.votebar [hidden]{display:none}
+.votebar p{margin:0;flex:1 1 12em;font-size:.9em;opacity:.9}
+.votebar .go{white-space:nowrap}
+.tv .gcard.invote{box-shadow:0 0 0 4px #ffd23f,0 1em 2em -1em rgba(0,0,0,.5)}
+.tv.votemode .gcard .go[data-play]{background:#fff;color:#1d2330;border:2px solid var(--gc)}
+.tv.votemode .gcard.invote .go[data-play]{background:#ffd23f;border-color:#ffd23f}
+.go.ghost{background:transparent;border:2px solid rgba(255,255,255,.4);color:#fff}
+/* the vote screen */
+.vote .vtiles{list-style:none;margin:2.5vh auto 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4vh 1.2vw;width:min(92vw,90em);font-size:clamp(16px,1.5vw,40px)}
+.vote .vtiles.n2,.vote .vtiles.n3{grid-template-columns:repeat(3,minmax(0,1fr));width:min(80vw,64em)}
+.vote .vtiles.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vtile{display:flex;align-items:center;gap:.6em;min-height:3.6em;padding:.5em .9em;border-radius:18px;background:var(--ac);color:#fff;font-weight:800;text-align:left;box-shadow:0 .3em 0 rgba(0,0,0,.22);transition:opacity .4s,transform .4s}
+.vtile b{flex:none;display:grid;place-items:center;width:1.8em;height:1.8em;border-radius:50%;background:#fff;color:var(--ac);font:800 .9em var(--fd)}
+.vtile .vem{font:1.5em/1 'Noto Color Emoji',sans-serif}
+.vtile .vnm{flex:1;line-height:1.15}
+.vtile .vct{flex:none;font-size:.8em;background:rgba(0,0,0,.22);border-radius:999px;padding:.2em .7em}
+.vtile.lose{opacity:.4}
+.vtile.win{transform:scale(1.06);box-shadow:0 0 0 .2em #ffd23f,0 .5em 1.4em rgba(0,0,0,.4)}
+.mpvote{display:block;width:100%;margin-top:1em;padding:.8em 1em;border-radius:16px;border:3px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.05);color:#fff;font:800 1em var(--fb);text-align:left;cursor:pointer;opacity:.75}
+.mpvote::before{content:'○ '}
+.mpvote[aria-pressed=true]{opacity:1;border-style:solid;border-color:#ffd23f;background:rgba(255,210,63,.15)}
+.mpvote[aria-pressed=true]::before{content:'✓ '}
+.tv.votemode .gcard .go[data-play]::before{display:none}
+.tv.votemode .gcard .go[data-play]{white-space:nowrap;padding:.3em .4em}
+.pickmode span{flex:1 1 100%;padding:0 .5em .2em}

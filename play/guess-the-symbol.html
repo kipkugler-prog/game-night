@@ -46,6 +46,14 @@
 .ans b{font:400 30px/1.1 'Patrick Hand',cursive;display:block}
 .ans small{color:var(--soft);font-weight:700}
 .miss{color:var(--bad);font-weight:800;margin:0}
+.vtog{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:2px dashed var(--line);background:var(--card);color:var(--ink);font:700 16px/1.3 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}
+.vtog[aria-pressed=true]{border-style:solid;border-color:#2b8ad1;background:color-mix(in srgb,#2b8ad1 12%,var(--card))}
+.vtog::before{content:'';flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);background:var(--card)}
+.vtog[aria-pressed=true]::before{content:'✓';display:grid;place-items:center;background:#2b8ad1;border-color:#2b8ad1;color:#fff;font-weight:800}
+.vbars{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.vbars li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);font-weight:800}
+.vbars li.win{border-color:#2b8ad1;background:color-mix(in srgb,#2b8ad1 14%,var(--card))}
+.vbars li span{flex:1}.vbars li em{font-style:normal;color:var(--soft)}
 #over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
 </style>
 </head>
@@ -70,7 +78,8 @@ let lvl = LEVELS[s0.lvl] ? s0.lvl : 'hard';
 let count = ['5', '10', '15'].includes(s0.count) ? s0.count : '5';
 let tops = Array.isArray(s0.tops) && s0.tops.filter(t => TOPICS.some(x => x.id === t)).length ? s0.tops.filter(t => TOPICS.some(x => x.id === t)) : ['flags', 'signs', 'money', 'keys'];
 let names = Array.isArray(s0.names) && s0.names.length ? s0.names.slice(0, 8).map(String) : [''];
-const save = () => store.set(K, { lvl, count, tops, names });
+let tvote = !!s0.tvote; // everyone votes to add one more topic before the game
+const save = () => store.set(K, { lvl, count, tops, names, tvote });
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
@@ -92,7 +101,7 @@ const status = t => { $('status').textContent = t; };
 $('panel').innerHTML = `
   <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
   <div><span class="lbl">Symbols for each player</span>${seg('count', [['5', '5'], ['10', '10'], ['15', '15']], count)}</div>
-  ${help(['A symbol shows up: a flag, a sign, a money sign, a keyboard key, a music mark, a chemical element and more.', 'Pick what it stands for. Players take turns.', '<b>Easy:</b> 4 choices, 1 point. <b>Harder:</b> 6 choices, 2 points.', '<b>Expert:</b> type the answer for 3 points. Stuck? Show 8 look-alike choices for 1 point.', 'Most points wins.'])}`;
+  ${help(['A symbol shows up: a flag, a sign, a money sign, a keyboard key, a music mark, a chemical element and more.', 'Pick what it stands for. Players take turns.', '<b>Easy:</b> 4 choices, 1 point. <b>Harder:</b> 6 choices, 2 points.', '<b>Expert:</b> type the answer for 3 points. Stuck? Show 8 look-alike choices for 1 point.', 'Want everyone to have a say? Turn on <b>everyone votes</b> under Tonight’s topics: each player votes, and the topic with the most votes is added.', 'Most points wins.'])}`;
 
 function topHTML() {
   if (!S || !S.players.length) { $('top').innerHTML = ''; return; }
@@ -111,10 +120,38 @@ function setup() {
     <p class="hint" id="lvlTip">${LEVELS[lvl].tip}</p>
     <h2>Tonight’s topics</h2><p class="hint">Tap as many as you like. The game only uses the ones with a check.</p>
     <div class="gen" id="gen">${TOPICS.map(t => `<button type="button" data-t="${t.id}" aria-pressed="${tops.includes(t.id)}"><span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span></button>`).join('')}</div>
+    <button type="button" class="vtog" id="tvote" aria-pressed="${tvote}">🗳️ Before the game starts, everyone votes to add one more topic</button>
     <p class="jerr" id="serr"></p>
     <button class="btn primary big" id="go" type="button">Start</button></div>`;
   onSeg('lvl', v => { lvl = v; save(); press('lvl', lvl); $('lvlTip').textContent = LEVELS[lvl].tip; });
   status('One player or more.');
+}
+// everyone votes (passing the device) to add one more topic to tonight's topics
+function voteStart() {
+  const rest = TOPICS.filter(t => !tops.includes(t.id));
+  const vnames = names.map((n, i) => (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`));
+  S = { phase: 'vote', players: [], rest, vnames, vk: 0, counts: rest.map(() => 0) }; topHTML();
+  voteTurn();
+}
+function voteTurn() {
+  const who = S.vnames[S.vk];
+  $('board').innerHTML = `<div class="setup"><h2>${esc(who)}, vote for one more topic!</h2><p class="soft">${S.vnames.length > 1 ? 'Everyone else, look away. ' : ''}Tonight's topics so far: ${esc(TOPICS.filter(t => tops.includes(t.id)).map(t => t.name).join(', '))}.</p>
+    <div class="gen">${S.rest.map((t, i) => `<button type="button" data-v="${i}"><span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span></button>`).join('')}</div></div>`;
+  status(`Vote ${S.vk + 1} of ${S.vnames.length}.`);
+}
+function votePass() {
+  $('board').innerHTML = `<div class="setup"><h2>Thanks! Vote saved.</h2><p class="soft">Pass the screen to ${esc(S.vnames[S.vk])}.</p><button class="btn primary big" id="vnext" type="button">I'm ${esc(S.vnames[S.vk])}. Show the topics</button></div>`;
+  $('vnext').focus({ preventScroll: true });
+}
+function voteResult() {
+  const top = Math.max(...S.counts), tied = S.counts.map((c, i) => c === top ? i : -1).filter(i => i >= 0);
+  S.win = tied[Math.floor(Math.random() * tied.length)];
+  const order = S.rest.map((t, i) => i).filter(i => S.counts[i] > 0 || i === S.win).sort((a, b) => S.counts[b] - S.counts[a]);
+  $('board').innerHTML = `<div class="setup"><p class="soft">${tied.length > 1 ? 'It was a tie, so the computer picked from the top ones.' : 'Most votes:'}</p><h2>${S.rest[S.win].em} ${esc(S.rest[S.win].name)} is added to tonight's topics!</h2>
+    <ul class="vbars">${order.map(i => `<li class="${i === S.win ? 'win' : ''}"><span>${S.rest[i].em} ${esc(S.rest[i].name)}</span><em>${S.counts[i]} vote${S.counts[i] === 1 ? '' : 's'}</em></li>`).join('')}</ul>
+    <button class="btn primary big" id="vgo" type="button">Start the game</button></div>`;
+  $('vgo').focus({ preventScroll: true });
+  status('The vote is in!');
 }
 function start() {
   const pl = names.map((n, i) => ({ name: (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`), score: 0 }));
@@ -167,7 +204,14 @@ $('board').addEventListener('click', e => {
     const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); save(); setup(); return; }
     if (id === 'add') { names.push(''); save(); setup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); return; }
     const tb = b.dataset.t; if (tb) { tops = tops.includes(tb) ? tops.filter(x => x !== tb) : tops.concat(tb); save(); b.setAttribute('aria-pressed', tops.includes(tb)); $('serr').textContent = ''; return; }
-    if (id === 'go') { if (!tops.length) { $('serr').textContent = 'Pick at least one topic.'; return; } save(); start(); }
+    if (id === 'tvote') { tvote = !tvote; save(); b.setAttribute('aria-pressed', tvote); return; }
+    if (id === 'go') { if (!tops.length) { $('serr').textContent = 'Pick at least one topic.'; return; } save(); if (tvote && TOPICS.some(t => !tops.includes(t.id))) voteStart(); else start(); }
+    return;
+  }
+  if (S.phase === 'vote') {
+    if (b.dataset.v != null) { S.counts[+b.dataset.v]++; S.vk++; return S.vk >= S.vnames.length ? voteResult() : votePass(); }
+    if (id === 'vnext') return voteTurn();
+    if (id === 'vgo') { tops = tops.concat(S.rest[S.win].id); save(); return start(); }
     return;
   }
   const C = S.cur; if (!C) return;
