@@ -13,6 +13,11 @@ The newer card games live in `cardgames.js`.
 `manifest.webmanifest` + `appicon/` let people add Game Night to a phone or computer as an app that opens `index.html`.
 `app-install.js` runs the "Get the Game Night app" button on the join page. The PNGs are rendered from `appicon/icon.svg`.
 
+## Playing without internet
+`sw.js` + `offline.js` save the game shelf on the device, so its games work offline after one visit. **After changing anything
+in `play/` or the join page, run `node tools/offline-list.js`** and commit `offline-files.json`, so saved copies update.
+The TV games always need the internet.
+
 ## Game shelf (`play/`)
 Copies of the Game Closet games (minus the family-only ones) that run on their own in any browser:
 card games, quick games, chess, the trivia and study-book games, Lightbulb and more. `play/index.html`
