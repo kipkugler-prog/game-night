@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snack Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Snack Snake: a garden lawn, a friendly round-headed snake, and snacks to munch */
+#cv{display:block;width:100%;aspect-ratio:1;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(2,58px);gap:6px;justify-content:center;touch-action:manipulation}
+.pad button{border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:800 25px Nunito,sans-serif;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+.pad button:active{background:#cdeec0;color:#123}
+.pad [data-d=up]{grid-column:2}.pad [data-d=left]{grid-column:1;grid-row:2}.pad [data-d=down]{grid-column:2;grid-row:2}.pad [data-d=right]{grid-column:3;grid-row:2}
+@media(max-width:879px){#gcm-b{top:44px!important;bottom:auto!important}}
+.hintp{margin:0 0 8px;text-align:center;color:var(--soft);font-weight:700}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Snack Snake', mainWidth: '520px' });
+const { $, store, seg, onSeg, press, help } = Q;
+const N = 15, K = 'closet-snack-snake', SPEED = { slow: 230, med: 160, fast: 105 }, FOOD = ['🍎', '🍓', '🍌', '🍇', '🥕', '🍉', '🍒', '🍪', '🧀', '🌽'];
+const D = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+let sv = store.get(K, {}), lvl = SPEED[sv.lvl] ? sv.lvl : 'med', VER = ClosetVersions.get('snack-snake');
+let G = null, state = 'ready', last = 0, acc = 0, modal = false;
+$('top').innerHTML = `<div class="stat"><div><small>Snacks</small><b id="score">0</b></div><div><small>Best</small><b id="best">0</b></div></div>`;
+$('board').innerHTML = `<canvas id="cv" role="img" aria-label="Snack Snake garden"></canvas>`;
+$('below').innerHTML = `<p class="hintp">Swipe, tap the arrows, or use the arrow keys.</p><div class="pad"><button type="button" data-d="up" aria-label="Up">↑</button><button type="button" data-d="left" aria-label="Left">←</button><button type="button" data-d="down" aria-label="Down">↓</button><button type="button" data-d="right" aria-label="Right">→</button></div>`;
+$('panel').innerHTML = `<div class="row"><button class="btn" id="pause" type="button">Pause</button><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Speed</span>${seg('lvl', [['slow', 'Slow'], ['med', 'Medium'], ['fast', 'Fast']], lvl)}</div>
+  ${help(['Steer the snake to the snacks. Every snack makes it one bit longer.', "Don't bump into the fence or your own tail.", 'A golden star shows up after every 5 snacks. It is worth 3, but it goes away fast!', 'Press Space or the Pause button to take a break.', 'Tap Versions for a garden with no fence, or one where rocks pop up.'])}`;
+const bk = () => K + '-best-' + VER + '-' + lvl, best = () => store.get(bk(), 0);
+const cv = $('cv'), cx = cv.getContext('2d');
+
+const at = (a, x, y) => a.some(p => p[0] === x && p[1] === y);
+function freeCell(far) {
+  const f = [], h = G.s[0];
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (!at(G.s, x, y) && !at(G.rocks, x, y) && !(G.food && G.food[0] === x && G.food[1] === y) && !(G.star && G.star[0] === x && G.star[1] === y) && (!far || Math.abs(x - h[0]) + Math.abs(y - h[1]) > 4)) f.push([x, y]);
+  return f.length ? QG.pick(f) : null;
+}
+/* a rock may never land where it would close off a square with only one way in */
+function addRock() {
+  for (let t = 0; t < 40; t++) {
+    const c = freeCell(true); if (!c) return;
+    if (c[0] < 1 || c[1] < 1 || c[0] > N - 2 || c[1] > N - 2) continue;
+    if (G.rocks.some(r => Math.max(Math.abs(r[0] - c[0]), Math.abs(r[1] - c[1])) < 2)) continue;
+    G.rocks.push(c); return;
+  }
+}
+function newGame() {
+  const m = N >> 1;
+  G = { s: [[4, m], [3, m], [2, m]], old: null, dir: 'right', q: [], food: null, emo: FOOD[0], star: null, starT: 0, rocks: [], score: 0, ate: 0 };
+  if (VER === 'rocks') for (let i = 0; i < 3; i++) addRock();
+  G.food = freeCell(true); G.emo = QG.pick(FOOD);
+  state = 'ready'; acc = 0; $('over').hidden = true; hud(); paint(0);
+}
+function hud() {
+  $('score').textContent = G.score; $('best').textContent = Math.max(best(), G.score);
+  $('pause').textContent = state === 'paused' ? 'Keep going' : 'Pause'; $('pause').disabled = state !== 'play' && state !== 'paused';
+  $('status').textContent = state === 'ready' ? 'Pick a direction to start!' : state === 'paused' ? 'Paused' : '';
+}
+function turn(d) {
+  if (modal || !G || state === 'dead') return;
+  if (document.activeElement && document.activeElement.closest('button')) document.activeElement.blur();
+  if (state === 'paused') { state = 'play'; last = 0; hud(); }
+  const cur = G.q.length ? G.q[G.q.length - 1] : G.dir;
+  if (state === 'ready') { if (d === 'left') return; state = 'play'; last = 0; acc = SPEED[lvl]; hud(); if (d !== cur) G.q.push(d); return; }
+  if (d === cur || (D[d][0] === -D[cur][0] && D[d][1] === -D[cur][1]) || G.q.length >= 2) return;
+  G.q.push(d);
+}
+function step() {
+  if (G.q.length) G.dir = G.q.shift();
+  const [dx, dy] = D[G.dir]; let x = G.s[0][0] + dx, y = G.s[0][1] + dy;
+  if (VER === 'open') { x = (x + N) % N; y = (y + N) % N; }
+  const eat = G.food && x === G.food[0] && y === G.food[1];
+  const star = G.star && x === G.star[0] && y === G.star[1];
+  const body = eat || star ? G.s : G.s.slice(0, -1);
+  if (x < 0 || y < 0 || x >= N || y >= N || at(body, x, y) || at(G.rocks, x, y)) return die();
+  G.old = G.s.map(p => p.slice());
+  G.s.unshift([x, y]);
+  if (!eat && !star) G.s.pop();
+  if (G.star && --G.starT <= 0) G.star = null;
+  if (star) { G.score += 3; G.star = null; pop(880, 1320); }
+  if (eat) {
+    G.score++; G.ate++; pop(520, 780);
+    G.food = freeCell(false); G.emo = QG.pick(FOOD);
+    if (G.ate % 5 === 0) { G.star = freeCell(false); G.starT = 34; if (VER === 'rocks') addRock(); }
+    if (!G.food) return die(true);
+  }
+  if (eat || star) hud();
+}
+function die(won) {
+  state = 'dead'; if (!won) pop(200, 90);
+  const b = best(), nb = G.score > b; if (nb) store.set(bk(), G.score);
+  hud(); G.old = null; paint(1);
+  $('wt').textContent = won ? 'You filled the garden!' : nb && G.score ? 'New best!' : 'Bonk!';
+  $('ws').textContent = `${G.score} snack${G.score === 1 ? '' : 's'}  ·  Best ${Math.max(b, G.score)}`;
+  const g = G; setTimeout(() => { if (G === g) { $('over').hidden = false; $('again').focus({ preventScroll: true }); } }, 600);
+}
+let AC = null;
+function pop(a, b) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .1); g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .17); } catch (e) {} }
+
+/* drawing: the snake glides between squares */
+function size() { const w = Math.round(cv.clientWidth * Math.min(3, devicePixelRatio || 1)); if (w && cv.width !== w) { cv.width = cv.height = w; } return cv.width / N; }
+function paint(f) {
+  const u = size(); if (!u) return;
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { cx.fillStyle = (x + y) % 2 ? '#a9dc76' : '#b7e487'; cx.fillRect(x * u, y * u, u + 1, u + 1); }
+  if (VER !== 'open') { cx.strokeStyle = '#8a5a2b'; cx.lineWidth = u * .22; cx.strokeRect(0, 0, N * u, N * u); }
+  for (const [x, y] of G.rocks) { cx.fillStyle = '#5f6973'; cx.beginPath(); cx.ellipse((x + .5) * u, (y + .56) * u, u * .44, u * .37, 0, 0, 7); cx.fill(); cx.fillStyle = '#99a4ae'; cx.beginPath(); cx.ellipse((x + .44) * u, (y + .46) * u, u * .32, u * .24, -.3, 0, 7); cx.fill(); }
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const emo = (c, e, k) => { cx.font = `${u * k}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; cx.fillStyle = '#000'; cx.fillText(e, (c[0] + .5) * u, (c[1] + .55) * u); };
+  if (G.food) emo(G.food, G.emo, .86);
+  if (G.star && (G.starT > 9 || G.starT % 2)) emo(G.star, '⭐', .95);
+  /* glide: head slides out of its last square, tail slides in */
+  const o = G.old, pts = G.s.map(p => [p[0] + .5, p[1] + .5]);
+  if (o && f < 1) {
+    const mix = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 1 ? b : [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    pts[0] = mix(o[0], G.s[0]).map(v => v + .5);
+    if (G.s.length === o.length) pts.push(mix(o[o.length - 1], G.s[G.s.length - 1]).map(v => v + .5));
+  }
+  const line = (w, c) => { cx.strokeStyle = c; cx.lineWidth = w * u; cx.lineCap = cx.lineJoin = 'round'; cx.beginPath(); pts.forEach((p, i) => { const q = pts[i - 1]; if (!i || Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 1.6) { cx.moveTo(p[0] * u, p[1] * u); cx.lineTo(p[0] * u + .01, p[1] * u); } else cx.lineTo(p[0] * u, p[1] * u); }); cx.stroke(); };
+  line(.84, '#4a2c8f'); line(.68, '#7b52d6'); cx.setLineDash([u * .04, u * .96]); line(.3, '#c9b0ff'); cx.setLineDash([]);
+  const h = pts[0], [dx, dy] = D[G.dir], X = h[0] * u, Y = h[1] * u;
+  cx.fillStyle = '#4a2c8f'; cx.beginPath(); cx.arc(X, Y, u * .52, 0, 7); cx.fill();
+  cx.fillStyle = '#8a62e6'; cx.beginPath(); cx.arc(X, Y, u * .44, 0, 7); cx.fill();
+  for (const s of [-1, 1]) {
+    const ex = X + (dx * .14 - dy * s * .2) * u, ey = Y + (dy * .14 + dx * s * .2) * u;
+    if (state === 'dead') { cx.strokeStyle = '#fff'; cx.lineWidth = u * .07; const r = u * .1; cx.beginPath(); cx.moveTo(ex - r, ey - r); cx.lineTo(ex + r, ey + r); cx.moveTo(ex + r, ey - r); cx.lineTo(ex - r, ey + r); cx.stroke(); }
+    else { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(ex, ey, u * .15, 0, 7); cx.fill(); cx.fillStyle = '#1d1233'; cx.beginPath(); cx.arc(ex + dx * u * .05, ey + dy * u * .05, u * .08, 0, 7); cx.fill(); }
+  }
+}
+function frame(t) {
+  requestAnimationFrame(frame); if (!G || state !== 'play' || modal) { last = t; return; }
+  if (!last) last = t; acc += Math.min(200, t - last); last = t;
+  const ms = SPEED[lvl] * Math.max(.72, 1 - G.ate * .006);
+  while (acc >= ms && state === 'play') { acc -= ms; step(); }
+  if (state === 'play') paint(Math.min(1, acc / ms));
+}
+function pause() { if (state === 'play') state = 'paused'; else if (state === 'paused') { state = 'play'; last = 0; } hud(); }
+
+const KEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down' };
+addEventListener('keydown', e => {
+  if (modal || document.querySelector('.cvbox')) return;
+  const d = KEY[e.key]; if (d) { e.preventDefault(); turn(d); }
+  else if (e.key === ' ' && (state === 'play' || state === 'paused')) { e.preventDefault(); pause(); }
+});
+let sx, sy, pid = null;
+cv.addEventListener('pointerdown', e => { pid = e.pointerId; sx = e.clientX; sy = e.clientY; try { cv.setPointerCapture(pid); } catch (x) {} });
+cv.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return; turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); sx = e.clientX; sy = e.clientY; });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { pid = null; });
+document.querySelectorAll('.pad button').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.d); }); b.addEventListener('click', e => { if (e.detail === 0) turn(b.dataset.d); }); });
+$('pause').addEventListener('click', pause); $('new').addEventListener('click', newGame); $('again').addEventListener('click', newGame);
+onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); store.set(K, { lvl }); newGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+addEventListener('blur', () => { if (state === 'play') pause(); });
+addEventListener('resize', () => G && paint(1));
+ClosetVersions.mount({ game: 'snack-snake', onPick: v => { VER = v; newGame(); } });
+ClosetVersions && document.addEventListener('click', e => { if (e.target.closest('.cvbtn') && state === 'play') pause(); });
+newGame(); requestAnimationFrame(frame);
+CK.teach({ key: 'snack-snake', title: 'Snack Snake', onOpen: () => { if (state === 'play') pause(); modal = true; }, onClose: () => { modal = false; }, steps: [
+  { t: 'Find the snacks', show: ['🐍', '→', '🍎'], p: 'Swipe on the garden, tap the arrow buttons, or use the arrow keys to steer.' },
+  { t: 'Get longer', show: ['🍓', '🍌', '🍇'], p: 'Every snack makes your snake one bit longer, and a little bit faster.' },
+  { t: "Don't bump!", show: ['🐍', 'X'], p: "The game ends if you hit the fence or your own tail." },
+  { t: 'Catch the star', show: ['⭐', '=', '3'], p: 'After every 5 snacks a star shows up. It counts as 3, but hurry before it blinks away!' }
+] });
+window.__sn = { get G() { return G; }, get state() { return state; }, turn, step };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

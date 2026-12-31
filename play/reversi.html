@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reversi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Reversi: a teal cloth board with plum and cream discs that flip over, on the Quick games graph paper */
+.rv{display:grid;gap:3px;padding:8px;background:#0c4a4a;border-radius:12px;touch-action:manipulation}
+.rv button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:5px;background:#1b7f7a;cursor:default;perspective:300px}
+.rv button.can{cursor:pointer}
+.rv button.can::after{content:"";position:absolute;inset:34%;border-radius:50%;background:#ffe9a8;opacity:.75}
+.rv button.can:hover{background:#24958f}
+.rv button.last{box-shadow:inset 0 0 0 3px #ffd23f}
+.rv button:focus-visible{outline:3px solid #ffd23f;outline-offset:1px}
+.rv .d{position:absolute;inset:9%;border-radius:50%;box-shadow:0 3px 5px rgba(0,0,0,.35)}
+.rv .d0{background:radial-gradient(circle at 35% 30%,#8a4fb0,#4b1f6b 70%)}
+.rv .d1{background:radial-gradient(circle at 35% 30%,#fff,#f0dfbd 70%)}
+.rv .flip{animation:rvflip .38s ease-in-out both}
+.rv .put{animation:rvput .2s ease-out both}
+.rv .rock{position:absolute;inset:14%;border-radius:42% 58% 50% 50%/55% 50% 50% 45%;background:radial-gradient(circle at 35% 30%,#c3cbd3,#6c7782 75%)}
+@keyframes rvflip{0%{transform:rotateY(180deg) scale(1.08)}100%{transform:none}}
+@keyframes rvput{from{transform:scale(.3)}to{transform:none}}
+.count{display:flex;justify-content:center;gap:20px;margin:12px 0 0;font:400 25px/1 'Patrick Hand',cursive}
+.count span{display:inline-flex;align-items:center;gap:8px}
+.count i{width:22px;height:22px;border-radius:50%;border:1px solid #0004}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const CO = ['#4b1f6b', '#f0dfbd'], N = ['Plum', 'Cream'];
+const DIR = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const ROCK = 2;
+/* rules: which discs flip if p plays on square k */
+function flips(S, k, p) {
+  const { n, b } = S; if (b[k] !== -1) return [];
+  const r0 = Math.floor(k / n), c0 = k % n, out = [];
+  for (const [dr, dc] of DIR) {
+    let r = r0 + dr, c = c0 + dc; const run = [];
+    while (r >= 0 && r < n && c >= 0 && c < n && b[r * n + c] === 1 - p) { run.push(r * n + c); r += dr; c += dc; }
+    if (run.length && r >= 0 && r < n && c >= 0 && c < n && b[r * n + c] === p) out.push(...run);
+  }
+  return out;
+}
+const movesOf = (S, p) => { const o = []; for (let k = 0; k < S.b.length; k++) if (S.b[k] === -1 && flips(S, k, p).length) o.push(k); return o; };
+const cnt = (S, p) => S.b.reduce((a, v) => a + (v === p), 0);
+
+/* the computer */
+function evalB(S, p) {
+  const { n, b } = S, L = n - 1; let pos = 0;
+  for (let k = 0; k < b.length; k++) {
+    const v = b[k]; if (v !== 0 && v !== 1) continue;
+    const r = Math.floor(k / n), c = k % n, er = Math.min(r, L - r), ec = Math.min(c, L - c);
+    let w = er === 0 && ec === 0 ? 100 : er === 0 || ec === 0 ? 8 : 1;
+    if (er <= 1 && ec <= 1 && er + ec > 0) { const cr = (r < n / 2 ? 0 : L) * n + (c < n / 2 ? 0 : L); if (b[cr] === -1) w = er + ec === 2 ? -45 : -18; }
+    pos += v === p ? w : -w;
+  }
+  return pos + 7 * (movesOf(S, p).length - movesOf(S, 1 - p).length);
+}
+const final = (S, p) => { const d = cnt(S, p) - cnt(S, 1 - p); return d === 0 ? 0 : Math.sign(d) * 1e5 + d; };
+const TO = {};
+function search(S, p, d, al, be, dl) {
+  if (performance.now() > dl) throw TO;
+  const ms = movesOf(S, p);
+  if (!ms.length) { if (!movesOf(S, 1 - p).length) return S.anti ? -final(S, p) : final(S, p); return -search(S, 1 - p, d, -be, -al, dl); }
+  if (d <= 0) return S.anti ? -evalB(S, p) : evalB(S, p);
+  let best = -Infinity;
+  for (const k of ms) {
+    const f = flips(S, k, p); S.b[k] = p; for (const x of f) S.b[x] = p;
+    let v; try { v = -search(S, 1 - p, d - 1, -be, -al, dl); } finally { S.b[k] = -1; for (const x of f) S.b[x] = 1 - p; }
+    if (v > best) best = v; if (v > al) al = v; if (al >= be) break;
+  }
+  return best;
+}
+function ai(S, lvl) {
+  const p = S.turn, ms = movesOf(S, p).sort(() => Math.random() - .5); if (!ms.length) return null;
+  if (lvl === 'easy') return { m: ms[0] };
+  const noise = lvl === 'med' ? 24 : 0, max = lvl === 'med' ? 2 : 12, dl = performance.now() + (lvl === 'med' ? 250 : 600);
+  let best = ms[0];
+  for (let d = 1; d <= max; d++) {
+    try {
+      let al = -Infinity, bk = ms[0];
+      for (const k of ms) {
+        const f = flips(S, k, p); S.b[k] = p; for (const x of f) S.b[x] = p;
+        let v; try { v = -search(S, 1 - p, d - 1, -Infinity, noise ? Infinity : -al, dl) + (Math.random() - .5) * noise; } finally { S.b[k] = -1; for (const x of f) S.b[x] = 1 - p; }
+        if (v > al) { al = v; bk = k; }
+      }
+      best = bk; ms.splice(ms.indexOf(bk), 1); ms.unshift(bk);
+    } catch (e) { if (e !== TO) throw e; break; }
+  }
+  return { m: best };
+}
+
+function render(S, V, anim, ctx) {
+  const el = ctx.board, n = S.n, can = new Set(V.canMove ? movesOf(S, S.turn) : []);
+  const foc = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  el.innerHTML = `<div class="rv" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${S.b.map((v, k) => {
+    const what = v === -1 ? 'empty' : v === ROCK ? 'rock' : N[v];
+    const cls = anim && k === S.last ? ' put' : anim && S.fl.includes(k) ? ' flip' : '';
+    return `<button type="button" data-k="${k}" class="${can.has(k) ? 'can' : ''}${k === S.last ? ' last' : ''}"${can.has(k) ? '' : ' tabindex="-1"'} aria-label="Row ${Math.floor(k / n) + 1}, column ${k % n + 1}: ${what}${can.has(k) ? ', you can play here' : ''}">${v === ROCK ? '<span class="rock"></span>' : v >= 0 ? `<span class="d d${v}${cls}"></span>` : ''}</button>`;
+  }).join('')}</div><div class="count" aria-label="Discs on the board">${[0, 1].map(p => `<span><i style="background:${CO[p]}"></i>${cnt(S, p)}</span>`).join('')}</div>`;
+  if (foc != null) { const f = el.querySelector(`[data-k="${foc}"]`); if (f) f.focus({ preventScroll: true }); }
+  if (!el.dataset.on) { el.dataset.on = 1; el.addEventListener('click', e => { const b = e.target.closest('button.can'); if (b) ctx.move(+b.dataset.k); }); }
+}
+
+QG.duel({
+  key: 'reversi', app: 'rv', page: 'reversi.html', title: 'Reversi', defaultMode: 'cpu',
+  names: ['Player 1', 'Player 2'], seatWord: N,
+  token: p => `<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="${CO[p]}" stroke="${p ? '#b99a62' : '#2c0f42'}" stroke-width="2"/></svg>`,
+  color: p => ['#7d43a8', '#b98a3a'][p], ink: p => ['light-dark(#6b2f96,#cf9df0)', 'light-dark(#8a6420,#f0d79c)'][p],
+  options: [{ key: 'size', label: 'Board', def: '8', items: [['6', '6×6', 'quick'], ['8', '8×8', 'classic']] }],
+  help: ['Put a disc down so that the other color is trapped in a line between two of yours. Every trapped disc flips to your color.', 'You must flip at least one disc. Yellow dots show where you can play.', "If you can't flip anything, your turn is skipped.", 'When nobody can play, the most discs wins.', 'Tip: corners can never be flipped back. Grab them!'],
+  newState(o, starter) {
+    const n = +o.size || 8, b = Array(n * n).fill(-1), m = n / 2;
+    b[(m - 1) * n + m - 1] = b[m * n + m] = 1; b[(m - 1) * n + m] = b[m * n + m - 1] = 0;
+    if (o.ver === 'rocks') { /* two pairs of rocks, mirrored so the board is fair */
+      const ok = []; for (let k = 0; k < n * n / 2; k++) { const r = Math.floor(k / n), c = k % n, mid = r >= m - 2 && c >= m - 2 && c <= m + 1, cor = r === 0 && (c === 0 || c === n - 1); if (!mid && !cor) ok.push(k); }
+      for (let i = 0; i < 2; i++) { const k = ok.splice(Math.floor(Math.random() * ok.length), 1)[0]; b[k] = b[n * n - 1 - k] = ROCK; }
+    }
+    return { n, b, anti: o.ver === 'fewest', turn: starter, over: false, winner: null, last: -1, fl: [], skip: -1 };
+  },
+  apply(S, k) {
+    if (S.over || typeof k !== 'number') return null;
+    const p = S.turn, f = flips(S, k, p); if (!f.length) return null;
+    S.b[k] = p; for (const x of f) S.b[x] = p; S.last = k; S.fl = f; S.skip = -1;
+    if (movesOf(S, 1 - p).length) S.turn = 1 - p;
+    else if (movesOf(S, p).length) S.skip = 1 - p;
+    else { S.over = true; const d = cnt(S, 0) - cnt(S, 1); S.winner = d === 0 ? -1 : (d > 0) !== S.anti ? 0 : 1; }
+    return S;
+  },
+  status: (S, V, c) => !S.over && S.skip >= 0 ? `${c.nameOf(S.skip)} can't play, so ${c.nameOf(S.turn)} goes again` : '',
+  ai, render, cpuDelay: 900, endDelay: 1500
+});
+const d = p => `<svg width="46" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="${CO[p]}" stroke="#fff6" stroke-width="1.5"/></svg>`;
+CK.teach({ key: 'reversi', title: 'Reversi', steps: [
+  { t: 'Trap the other color', show: [d(0), d(1), d(1), d(0)], p: 'Put your disc down so the other color is stuck in a straight line between two of yours. Lines can go across, up and down, or on a slant.' },
+  { t: 'Flip!', show: [d(0), d(0), d(0), d(0)], p: 'Every trapped disc flips over to your color. One move can flip lines in lots of directions at once.' },
+  { t: 'Where can I go?', show: [], p: "Yellow dots show every spot you can play. If there are no spots, your turn gets skipped." },
+  { t: 'Corners are the best', show: [d(0), '👑'], p: 'A disc in a corner can never be flipped back. When nobody can play, whoever has more discs wins!' }
+].map(s => (s.show.length ? s : { t: s.t, p: s.p })) });
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

@@ -8,6 +8,31 @@
 'use strict';
 
 const LIST = {
+  'reversi': { title: 'Reversi', v: [
+    { id: 'classic', name: 'Classic', tag: 'Classic', p: 'Flip discs to your color. When nobody can play, the most discs wins.', d: ['Most discs wins', 'Corners can never be flipped'] },
+    { id: 'fewest', name: 'Fewest Wins', tag: 'Upside down', p: 'You still have to flip discs every turn, but the player with the FEWEST discs at the end wins!', d: ['Fewest discs wins', 'Now corners are bad news'] },
+    { id: 'rocks', name: 'Rock Garden', tag: 'New board every time', p: 'Four rocks sit on the board in new places every game. Nobody can play on a rock, and lines cannot go through one.', d: ['4 rocks block the way', 'Most discs wins'] }
+  ] },
+  'dice-dash': { title: 'Dice Dash', v: [
+    { id: 'classic', name: 'Ten Alike', tag: 'Classic', p: 'Pick any number you like and get all ten dice to match it. You can switch numbers whenever you want.', d: ['All 10 dice the same', 'You choose the number'] },
+    { id: 'split', name: 'Two Teams', tag: 'Trickier', p: 'Get five dice of one number and five of another. Changed your mind? Tap a kept number to let it go.', d: ['5 of one, 5 of another', 'You choose both numbers'] },
+    { id: 'called', name: 'Called Number', tag: 'Same for everyone', p: 'The game calls out one number, and everybody races to get ten of it.', d: ['The number is picked for you', 'No switching'] }
+  ] },
+  'snack-snake': { title: 'Snack Snake', v: [
+    { id: 'classic', name: 'Garden Fence', tag: 'Classic', p: "Eat snacks and grow. Don't hit the fence or your tail.", d: ['The fence ends the game'] },
+    { id: 'open', name: 'No Fence', tag: 'Easier', p: 'Slither off one side and pop out on the other. Only your own tail can stop you.', d: ['Edges connect', 'Great for beginners'] },
+    { id: 'rocks', name: 'Rocky Garden', tag: 'Harder', p: 'Rocks in the garden! A new one pops up after every 5 snacks.', d: ['Starts with 3 rocks', 'One more every 5 snacks'] }
+  ] },
+  'mystery-word': { title: 'Mystery Word', v: [
+    { id: 'classic', name: 'Five Letters', tag: 'Classic', p: 'One secret word with five letters.', d: ['6 tries on Medium'] },
+    { id: 'little', name: 'Little Words', tag: 'For younger kids', p: 'The secret word has only four letters.', d: ['4-letter words', '6 tries on Medium'] },
+    { id: 'double', name: 'Double Mystery', tag: 'Harder', p: 'Two secret words at once! Every guess counts for both of them.', d: ['2 words at the same time', '2 extra tries'] }
+  ] },
+  'firework-echo': { title: 'Firework Echo', v: [
+    { id: 'classic', name: 'Echo', tag: 'Classic', p: 'Watch the pattern, then tap it in the same order. One more firework every round.', d: ['Same order', 'Grows by one each round'] },
+    { id: 'backward', name: 'Backward', tag: 'Brain twister', p: 'Watch the pattern, then tap it from the last one to the first!', d: ['Last one first', 'Harder than it sounds'] },
+    { id: 'addone', name: 'Add One', tag: '2 players', p: 'Take turns on one screen. Repeat the whole pattern, then add a new firework on the end for the other player.', d: ['Pass the device or sit side by side', 'First to miss loses'] }
+  ] },
   'holiday-heaps': { title: 'Holiday Heaps', v: [
     { id: 'classic', name: 'Classic Race', tag: 'Classic', p: 'Your 6 piles stay face down. Pick one up, swap cards with the 4 in the middle, and make 6 sets of 4 before the computers do.', d: ['4 cards in the middle', 'Piles stay face down, so remember them', 'Tap HEAPS! when all 6 are done'] },
     { id: 'open', name: 'Open Piles', tag: 'Easier', p: 'Same race, but the top card of every one of your piles stays face up, so you can see what each pile is collecting.', d: ['Your piles show their top card', 'Great for learning', 'Computers play the same'] },

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice Dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Dice Dash: a no-turns race with chunky dice on a felt table; every player rolls their own colour */
+.tbl{background:radial-gradient(ellipse at 50% 30%,#2f6f9f,#1b4568 75%);border-radius:14px;padding:10px;display:grid;gap:10px}
+.cpus{display:grid;gap:6px}
+.cpu{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:10px;padding:6px 10px;color:#fff;font:800 14px/1.1 Nunito,sans-serif}
+.cpu .mini{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+.cpu b{text-align:right;font-size:16px}
+.zones{display:grid;gap:10px}
+@media(min-width:700px){.zones.two{grid-template-columns:1fr 1fr}}
+.zone{background:rgba(0,0,0,.16);border-radius:12px;padding:10px;display:grid;gap:10px;color:#fff}
+.zone .hd{display:flex;justify-content:space-between;align-items:center;font:800 16px Nunito,sans-serif;min-height:26px}
+@media(max-width:699px){.zones.two .zone:first-child{transform:rotate(180deg)}.zones.two .die{max-width:52px}}
+.dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1.8vw,12px)}
+.die{border:0;background:none;padding:0;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;justify-self:center;width:100%;max-width:78px;border-radius:14px}
+.die svg{display:block;width:100%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35));pointer-events:none}
+.die.k svg{filter:none}
+.die:focus-visible{outline:3px solid #fff}
+.die.r svg{animation:tumble .34s ease-out}
+.die.pop svg{animation:grab .22s ease-out}
+@keyframes tumble{0%{transform:rotate(-170deg) translateY(-14px) scale(.75)}100%{transform:none}}
+@keyframes grab{50%{transform:scale(1.16)}}
+.roll{min-height:62px;border-radius:14px;border:0;border-bottom:5px solid #b98500;background:#ffd23f;color:#2a2100;font:800 22px Nunito,sans-serif;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+.roll:active{transform:translateY(2px);border-bottom-width:3px}
+.roll:disabled{opacity:.5;cursor:default}
+.cdown{position:absolute;inset:0;display:grid;place-items:center;font:800 110px/1 Nunito,sans-serif;color:#fff;text-shadow:0 5px 0 #0006;pointer-events:none;z-index:4}
+#go{width:100%;min-height:54px;font-size:19px}
+.goal{margin:0;text-align:center;font-weight:800;color:#fff;font-size:17px}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Dice Dash', mainWidth: '600px' });
+const { $, esc, store, seg, onSeg, press, help } = Q;
+const K = 'closet-dice-dash', sv = store.get(K, {});
+const PACE = { easy: 2700, med: 1900, hard: 1250 };
+const COL = [['#d8343f', '#ea4b55'], ['#6a3fc0', '#8358dc'], ['#1d8a56', '#2ba56b'], ['#c9611a', '#e87a2e']], CN = ['', 'Robo Rex', 'Beep Bop', 'Sir Bolts'];
+let who = ['1', '2', '3', '2p', 'solo'].includes(sv.who) ? sv.who : '1', lvl = PACE[sv.lvl] ? sv.lvl : 'easy';
+let names = [(sv.names || [])[0] || 'Player 1', (sv.names || [])[1] || 'Player 2'], wins = [0, 0, 0, 0];
+let VER = ClosetVersions.get('dice-dash'), G = null, gen = 0;
+const save = () => { Object.assign(sv, { who, lvl, names }); store.set(K, sv); };
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+const nameOf = p => G.P[p].cpu ? CN[p] : who === '2p' ? names[p] : 'You';
+const kept = p => G.P[p].k.filter(Boolean).length;
+
+/* rules. Tapping a die grabs every die with that number:
+   classic: ten of any one number. split: five of one and five of another. called: the game picks the number. */
+function grab(p, v) {
+  const s = G.P[p]; if (!G.live || !s.rolls) return false;
+  const before = kept(p);
+  if (VER === 'split') {
+    if (!s.nums.includes(v)) { if (s.nums.length === 2) return false; s.nums.push(v); }
+    let n = s.d.filter((x, i) => s.k[i] && x === v).length;
+    s.d.forEach((x, i) => { if (x === v && !s.k[i] && n < 5) { s.k[i] = true; n++; } });
+  } else {
+    if (VER === 'called' && v !== G.call) return false;
+    s.nums = [v]; s.k = s.d.map(x => x === v);
+  }
+  if (kept(p) === 10) win(p);
+  return kept(p) !== before || VER === 'classic';
+}
+/* let go of a number (Two Teams only): tap a die you already kept */
+function release(p, v) { const s = G.P[p]; s.nums = s.nums.filter(x => x !== v); s.k = s.k.map((k, i) => k && s.d[i] !== v); }
+function roll(p) {
+  const s = G.P[p], now = performance.now(); if (!G.live || now < s.next) return;
+  s.next = now + 330; s.rolls++; s.moved = s.k.map(k => !k); s.d = s.d.map((x, i) => s.k[i] ? x : d6());
+  if (!s.cpu) tick(); draw(p);
+}
+
+/* computers pick whatever they have most of, then grab and roll at their own pace */
+function cpuGrab(p) {
+  const s = G.P[p], left = [1, 2, 3, 4, 5, 6].map(v => [v, s.d.filter((x, i) => x === v && !s.k[i]).length]).sort((a, b) => b[1] - a[1]);
+  if (VER === 'called') grab(p, G.call);
+  else if (VER === 'split') { while (s.nums.length < 2) { const f = left.find(([v, n]) => n && !s.nums.includes(v)); if (!f) break; grab(p, f[0]); } for (const v of s.nums) grab(p, v); }
+  else grab(p, s.nums[0] || left[0][0]);
+}
+function cpuLoop(p, g) {
+  if (g !== gen || !G.live) return;
+  if (G.P[p].rolls) cpuGrab(p); draw(p); if (!G.live) return;
+  setTimeout(() => { if (g !== gen || !G.live) return; roll(p); setTimeout(() => cpuLoop(p, g), PACE[lvl] * (.55 + Math.random() * .3)); }, PACE[lvl] * (.25 + Math.random() * .15));
+}
+
+function ready() {
+  gen++; const n = who === '2p' ? 2 : who === 'solo' ? 1 : +who + 1;
+  G = { live: false, over: false, t0: 0, call: d6(), P: Array.from({ length: n }, (_, p) => ({ cpu: who !== '2p' && p > 0, d: Array(10).fill(0), k: Array(10).fill(false), nums: [], rolls: 0, next: 0 })) };
+  $('over').hidden = true; $('go').hidden = false; $('cd').textContent = ''; build(); status();
+}
+async function go() {
+  ready(); const g = gen; $('go').hidden = true; ac();
+  for (const t of ['3', '2', '1']) { $('cd').textContent = t; beep(440, .1); await new Promise(r => setTimeout(r, 600)); if (g !== gen) return; }
+  $('cd').textContent = 'GO!'; beep(880, .25); G.live = true; G.t0 = performance.now(); G.P.forEach((s, p) => { draw(p); if (s.cpu) cpuLoop(p, g); }); status();
+  setTimeout(() => { if (g === gen) $('cd').textContent = ''; }, 500);
+}
+function win(p) {
+  if (!G.live) return; G.live = false; G.over = true; wins[p]++; const s = G.P[p], t = (performance.now() - G.t0) / 1000, bk = 'best-' + VER; let nb = false;
+  if (!s.cpu && (!sv[bk] || t < sv[bk])) { nb = true; sv[bk] = Math.round(t * 10) / 10; store.set(K, sv); }
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(s.cpu ? f / 2 : f, .18), i * 110));
+  $('wt').textContent = who === 'solo' ? `${t.toFixed(1)} seconds!` : s.cpu ? `${CN[p]} wins!` : who === '2p' ? `${names[p]} wins!` : 'You win!';
+  $('ws').textContent = `${who === 'solo' ? '' : t.toFixed(1) + ' seconds, '}${s.rolls} rolls. ` + (nb ? 'New best time!' : sv[bk] ? `Best time: ${sv[bk]} seconds` : '');
+  $('again').textContent = 'Race again'; status(); G.P.forEach((_, q) => draw(q));
+  const g = gen; setTimeout(() => { if (g === gen) $('over').hidden = false; }, 1000);
+}
+
+/* sound */
+let AC = null;
+function ac() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+function beep(f, d) { if (!AC) return; try { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {} }
+function tick() { for (let i = 0; i < 4; i++) setTimeout(() => beep(170 + Math.random() * 160, .035), i * 45); }
+
+/* drawing */
+const PIP = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 25], [71, 25], [29, 50], [71, 50], [29, 75], [71, 75]] };
+const svg = (n, k, c, w) => `<svg viewBox="0 0 100 100"${w ? ` width="${w}"` : ''} aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="20" fill="${k ? '#e0ab00' : COL[c][0]}"/><rect x="7" y="5" width="86" height="82" rx="17" fill="${k ? '#ffd23f' : COL[c][1]}"/>${PIP[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${k ? '#4a3700' : '#fff'}"/>`).join('')}</svg>`;
+$('board').innerHTML = `<div class="tbl"><p class="goal" id="goal"></p><div class="cpus" id="cpus"></div><div class="zones" id="zones"></div></div><div class="cdown" id="cd" aria-live="assertive"></div>`;
+$('below').innerHTML = '<button class="btn primary" id="go" type="button">Start the race</button>';
+function build() {
+  $('goal').textContent = VER === 'called' ? `Get ten ${['', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes'][G.call]}!` : VER === 'split' ? 'Get five of one number and five of another!' : 'Get all ten dice to match!';
+  $('cpus').innerHTML = G.P.map((s, p) => s.cpu ? `<div class="cpu" data-p="${p}"><span>${CN[p]}</span><div class="mini"></div><b></b></div>` : '').join('');
+  $('zones').className = 'zones' + (who === '2p' ? ' two' : '');
+  $('zones').innerHTML = G.P.map((s, p) => s.cpu ? '' : `<div class="zone" data-p="${p}"><div class="hd"><span class="nm2"></span><span class="ct"></span></div><div class="dice">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="die" data-i="${i}"></button>`).join('')}</div><button type="button" class="roll">Roll!</button></div>`).join('');
+  G.P.forEach((_, p) => draw(p));
+}
+function draw(p) {
+  const s = G.P[p], n = kept(p);
+  if (s.cpu) { const el = $('cpus').querySelector(`[data-p="${p}"]`); el.querySelector('.mini').innerHTML = s.d.map((x, i) => svg(x, s.k[i], p)).join(''); el.querySelector('b').textContent = n; return; }
+  const z = $('zones').querySelector(`[data-p="${p}"]`);
+  z.querySelector('.nm2').textContent = nameOf(p) + (who === 'solo' ? '' : `  ·  ${wins[p]} win${wins[p] === 1 ? '' : 's'}`); z.querySelector('.ct').textContent = `${n} of 10`;
+  z.querySelectorAll('.die').forEach((b, i) => {
+    const sig = s.d[i] + '|' + s.k[i], was = b.dataset.s;
+    if (sig !== was) { b.innerHTML = svg(s.d[i], s.k[i], p); b.dataset.s = sig; }
+    b.className = 'die' + (s.k[i] ? ' k' : ''); if (s.moved && s.moved[i]) { void b.offsetWidth; b.classList.add('r'); } else if (s.k[i] && was && was.endsWith('false')) b.classList.add('pop');
+    b.setAttribute('aria-label', s.d[i] ? `${s.d[i]}${s.k[i] ? ', kept' : ''}` : 'Not rolled');
+  });
+  s.moved = null; z.querySelector('.roll').disabled = !G.live;
+}
+function status() { $('status').textContent = G.over ? '' : G.live ? 'Tap a number to grab it, then roll!' : who === '2p' ? 'Two players, one screen' : who === 'solo' ? (sv['best-' + VER] ? `Beat ${sv['best-' + VER]} seconds` : 'Race the clock') : 'Ready to race?'; }
+$('panel').innerHTML = `<div><span class="lbl">Race against computers</span>${seg('who', [['1', '1'], ['2', '2'], ['3', '3']], who)}</div>
+  <div><span class="lbl">Or</span>${seg('who2', [['2p', '2 players'], ['solo', 'Just the clock']], who)}</div>
+  <div id="lvlBox"><span class="lbl">Computer speed</span>${seg('lvl', [['easy', 'Slow'], ['med', 'Medium'], ['hard', 'Fast']], lvl)}</div>
+  <div class="names" id="names">${names.map((n, i) => `<label><span class="lbl">Player ${i + 1}</span><input data-n="${i}" maxlength="12" autocomplete="off" value="${esc(n)}"></label>`).join('')}</div>
+  ${help(['Everybody rolls at the same time. No turns!', 'Roll all ten dice. Tap a number you have a lot of, and every die with that number is kept.', 'Roll the rest. Tap the new matches to grab them before you roll again!', 'You can switch numbers by tapping a different one.', 'First to get all ten to match wins.', 'Keyboard: Space rolls, and 1 to 6 grabs that number.'])}`;
+const showOpts = () => { press('who', who); press('who2', who); $('lvlBox').hidden = who === '2p' || who === 'solo'; $('names').hidden = who !== '2p'; };
+function tap(p, i) { const s = G.P[p], v = s.d[i]; if (!G.live || !v) return; if (VER === 'split' && s.k[i]) release(p, v); else if (grab(p, v)) beep(620 + kept(p) * 40, .07); draw(p); }
+$('zones').addEventListener('pointerdown', e => { const z = e.target.closest('.zone'); if (!z) return; const p = +z.dataset.p, b = e.target.closest('.die'); if (b) { e.preventDefault(); tap(p, +b.dataset.i); } else if (e.target.closest('.roll')) { e.preventDefault(); roll(p); } });
+$('zones').addEventListener('click', e => { if (e.detail) return; const z = e.target.closest('.zone'); if (!z) return; const b = e.target.closest('.die'); if (b) tap(+z.dataset.p, +b.dataset.i); else if (e.target.closest('.roll')) roll(+z.dataset.p); });
+addEventListener('keydown', e => {
+  if (!G.live || who === '2p' || e.target.closest('input') || document.querySelector('.cvbox,.tch')) return;
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat) roll(0); } else if (/^[1-6]$/.test(e.key) && G.P[0].d.includes(+e.key)) { if (grab(0, +e.key)) beep(620 + kept(0) * 40, .07); draw(0); }
+});
+addEventListener('keyup', e => { if (e.key === ' ' && G.live) e.preventDefault(); });
+$('go').addEventListener('click', go); $('again').addEventListener('click', go); $('look').addEventListener('click', () => { $('go').hidden = false; });
+const setWho = v => { if (v === who) return; who = v; wins = [0, 0, 0, 0]; save(); showOpts(); ready(); };
+onSeg('who', setWho); onSeg('who2', setWho);
+onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); save(); ready(); });
+$('names').addEventListener('input', e => { const i = +e.target.dataset.n; names[i] = e.target.value.trim() || 'Player ' + (i + 1); save(); draw(i); });
+document.addEventListener('click', e => { if (e.target.closest('.cvbtn') && !G.over) ready(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !G.over) ready(); });
+ClosetVersions.mount({ game: 'dice-dash', onPick: v => { VER = v; ready(); } });
+showOpts(); ready();
+CK.teach({ key: 'dice-dash', title: 'Dice Dash', onOpen: () => { if (!G.over) ready(); }, steps: [
+  { t: 'Everybody rolls at once', show: [3, 5, 3, 1, 3].map(n => svg(n, 0, 0, 48)), p: 'There are no turns! You have ten dice, and so does everyone else. Hit Roll as soon as you hear GO.' },
+  { t: 'Grab the matches', show: [svg(3, 1, 0, 48), svg(5, 0, 0, 48), svg(3, 1, 0, 48), svg(1, 0, 0, 48), svg(3, 1, 0, 48)], p: 'Tap a number you have a lot of. Every die with that number turns yellow and stays put.' },
+  { t: 'Roll the rest', show: [svg(3, 1, 0, 48), svg(3, 0, 0, 48), '→', svg(3, 1, 0, 48), svg(3, 1, 0, 48)], p: 'Roll again. Tap any new matches before your next roll, or they get rolled away!' },
+  { t: 'Ten alike wins', show: Array(5).fill(0).map(() => svg(3, 1, 0, 40)), p: 'First one to get all ten dice to match wins the race. Ready, set, dash!' }
+] });
+window.__dd = { get G() { return G; }, roll, grab, tap };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>

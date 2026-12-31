@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mystery Word</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* Mystery Word: letter blocks on graph paper. Teal with a star = right spot, orange with a dot = wrong spot */
+.grids{display:flex;gap:16px;justify-content:center}
+.mw{display:grid;gap:5px;width:100%;max-width:calc(var(--n) * 62px)}
+.two .mw{max-width:calc(var(--n) * 46px)}
+.mw .r{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px}
+.mw i{position:relative;font:800 clamp(17px,6vw,31px)/1 Nunito,sans-serif;font-style:normal;aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:9px;background:var(--bg);text-transform:uppercase}
+.two .mw i{font-size:clamp(14px,4vw,24px);border-radius:7px}
+.two .mw,.two .mw .r{gap:4px}
+.mw i.t{border-color:var(--soft)}
+.mw i.y,.kb button.y{background:#0b7f78;border-color:#0b7f78;color:#fff}
+.mw i.m,.kb button.m{background:#f2a033;border-color:#c97a10;color:#2d1a00}
+.mw i.x,.kb button.x{background:light-dark(#8b94a3,#3a4453);border-color:transparent;color:#fff}
+.kb button.x{opacity:.5}
+.mw i.y::after,.mw i.m::after{position:absolute;right:4px;top:3px;font:800 11px/1 Nunito,sans-serif}
+.mw i.y::after{content:"★"}.mw i.m::after{content:"●"}
+.mw .go i{animation:turn .4s both;animation-delay:calc(var(--i) * .11s)}
+@keyframes turn{0%{transform:rotateX(90deg)}100%{transform:none}}
+.mw .no{animation:no .3s}
+@keyframes no{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.kb{display:grid;gap:6px;touch-action:manipulation}
+.kb div{display:flex;gap:5px;justify-content:center}
+.kb button{flex:1 1 0;max-width:48px;min-height:50px;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:800 18px Nunito,sans-serif;cursor:pointer;touch-action:manipulation}
+.kb button.w{flex:1.6 1 0;max-width:74px;font-size:14px}
+@media(max-width:600px){.mw{max-width:calc(var(--n) * 50px)}.kb button{min-height:48px}}
+@media(max-width:879px){#gcm-b{top:44px!important;bottom:auto!important}}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:0;color:var(--soft);font-weight:700;font-size:14px}
+.key b{color:#0b7f78}.key b+b{color:#b86b00}
+</style>
+</head>
+<body>
+<script src="closet-versions.js"></script>
+<script src="qg.js"></script>
+<script src="cards.js"></script>
+<script src="mystery-word-data.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Mystery Word', mainWidth: '540px' });
+const { $, esc, store, seg, onSeg, press, help, pick } = Q;
+const W = window.MYSTERY_WORDS, K = 'closet-mystery-word', sv = store.get(K, {});
+const TRIES = { easy: 8, med: 6, hard: 5 };
+let lvl = TRIES[sv.lvl] ? sv.lvl : 'med', VER = ClosetVersions.get('mystery-word'), G = null, modal = false, shake = false, fresh = -1, msgT = null;
+const len = () => VER === 'little' ? 4 : 5;
+$('below').innerHTML = `<div class="kb" id="kb">${['qwertyuiop', 'asdfghjkl', '+zxcvbnm-'].map(r => `<div>${[...r].map(c => c === '+' ? '<button type="button" class="w" data-k="Enter">Enter</button>' : c === '-' ? '<button type="button" class="w" data-k="Backspace" aria-label="Erase">⌫</button>' : `<button type="button" data-k="${c}">${c.toUpperCase()}</button>`).join('')}</div>`).join('')}</div>`;
+$('panel').innerHTML = `<button class="btn primary" id="new" type="button">New word</button>
+  <div><span class="lbl">Level</span>${seg('lvl', [['easy', 'Easy', '+2 tries'], ['med', 'Medium', 'classic'], ['hard', 'Hard', '−1 try']], lvl)}</div>
+  <div><label><span class="lbl" id="ownl"></span><input id="own" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="row" style="margin-top:8px"><button class="btn" id="ownb" type="button">Use my word</button></div><p id="owne" style="margin:6px 0 0;color:var(--soft);font-size:14px;font-weight:700">Type a word for someone else to guess. Only dots show!</p></div>
+  <button class="btn" id="give" type="button">Show me the word</button>
+  <div class="stat"><div><small>Solved</small><b id="won"></b></div><div><small>In a row</small><b id="streak"></b></div></div>
+  ${help(['Guess the secret word, then press Enter.', '<b>Teal ★</b>: that letter is in the right spot.', '<b>Orange ●</b>: that letter is in the word, but in a different spot.', '<b>Gray</b>: that letter is not in the word (or there are no more of it).', 'Use what you learn to make a better guess!'])}`;
+
+/* colors for one guess: exact spots first, then leftovers, so repeated letters are counted right */
+function mark(g, w) {
+  const out = Array(g.length).fill('x'), left = {};
+  for (let i = 0; i < w.length; i++) if (g[i] === w[i]) out[i] = 'y'; else left[w[i]] = (left[w[i]] || 0) + 1;
+  for (let i = 0; i < w.length; i++) if (out[i] === 'x' && left[g[i]] > 0) { out[i] = 'm'; left[g[i]]--; }
+  return out;
+}
+const known = w => W.ok[w.length].has(w) || W.answers[w.length].includes(w) || G.words.includes(w);
+const solvedAt = w => G.g.indexOf(w);
+function save() { sv.lvl = lvl; sv.G = G; store.set(K, sv); }
+function newGame(own) {
+  const n = len(), recent = sv.recent || [], pool = W.answers[n].filter(w => !recent.includes(w)), words = [];
+  const cnt = VER === 'double' && typeof own !== 'string' ? 2 : 1;
+  if (typeof own === 'string') words.push(own); else while (words.length < cnt) { const w = pick(pool); if (!words.includes(w)) words.push(w); }
+  sv.recent = [...recent, ...words].slice(-80);
+  G = { ver: VER, words, max: TRIES[lvl] + (cnt === 2 ? 2 : 0), g: [], cur: '', over: false, own: typeof own === 'string' };
+  fresh = -1; $('over').hidden = true; save(); draw(); say('');
+}
+function say(t, ms) { clearTimeout(msgT); $('status').textContent = t || (G.over ? '' : `Guess ${G.g.length + 1} of ${G.max}`); if (ms) msgT = setTimeout(() => say(''), ms); }
+function type(k) {
+  if (modal || !G || G.over) return; const n = G.words[0].length;
+  if (k === 'Backspace') { G.cur = G.cur.slice(0, -1); fresh = -1; draw(); }
+  else if (k === 'Enter') enter();
+  else if (/^[a-z]$/.test(k) && G.cur.length < n) { G.cur += k; fresh = -1; draw(); }
+}
+function bad(t) { shake = true; fresh = -1; draw(); shake = false; say(t, 1900); }
+function enter() {
+  const n = G.words[0].length, w = G.cur;
+  if (w.length < n) return bad(`It needs ${n} letters`);
+  if (G.g.includes(w)) return bad('You already tried that one');
+  if (!known(w)) return bad("I don't know that word");
+  G.g.push(w); G.cur = ''; fresh = G.g.length - 1;
+  const win = G.words.every(x => G.g.includes(x));
+  if (win || G.g.length >= G.max) end(win); else { save(); draw(); say(''); }
+}
+function end(win, gave) {
+  G.over = true;
+  if (!G.own) { if (win) { sv.won = (sv.won || 0) + 1; sv.streak = (sv.streak || 0) + 1; } else sv.streak = 0; }
+  save(); draw(); say(win ? 'You got it!' : '');
+  const ws = G.words.map(w => w.toUpperCase()).join(' and '), g = G;
+  $('wt').textContent = win ? pick(['You got it!', 'Super sleuth!', 'Brilliant!']) : gave ? 'Here it is' : 'So close!';
+  $('ws').textContent = win ? `${ws} in ${G.g.length} ${G.g.length === 1 ? 'guess' : 'guesses'}` : `The secret ${G.words.length > 1 ? 'words were' : 'word was'} ${ws}`;
+  $('again').textContent = 'New word';
+  setTimeout(() => { if (g === G) $('over').hidden = false; }, gave ? 100 : 1100);
+}
+function draw() {
+  const n = G.words[0].length;
+  $('board').innerHTML = `<div class="grids${G.words.length > 1 ? ' two' : ''}" style="--n:${n}">${G.words.map(w => {
+    const done = solvedAt(w); let h = '';
+    for (let r = 0; r < G.max; r++) {
+      const g = done >= 0 && r > done ? '' : r < G.g.length ? G.g[r] : r === G.g.length && !G.over ? G.cur : '', m = r < G.g.length && g ? mark(g, w) : null;
+      h += `<div class="r${m && r === fresh ? ' go' : ''}${shake && r === G.g.length ? ' no' : ''}">${Array.from({ length: n }, (_, i) => `<i style="--i:${i}" class="${m ? m[i] : g[i] ? 't' : ''}"${m ? ` aria-label="${g[i]}, ${{ y: 'right spot', m: 'wrong spot', x: 'not in the word' }[m[i]]}"` : ''}>${g[i] || ''}</i>`).join('')}</div>`;
+    }
+    return `<div class="mw">${h}</div>`; }).join('')}</div><p class="key" style="margin-top:12px"><span><b>★</b> right spot</span><span><b style="color:#b86b00">●</b> wrong spot</span></p>`;
+  const best = {}, rank = { x: 1, m: 2, y: 3 };
+  for (const w of G.words) { const d = solvedAt(w); G.g.forEach((g, r) => { if (d >= 0 && r > d) return; mark(g, w).forEach((m, i) => { if ((rank[best[g[i]]] || 0) < rank[m]) best[g[i]] = m; }); }); }
+  document.querySelectorAll('#kb button').forEach(b => { b.classList.remove('x', 'm', 'y'); const m = best[b.dataset.k]; if (m) b.classList.add(m); });
+  $('won').textContent = sv.won || 0; $('streak').textContent = sv.streak || 0; $('give').disabled = G.over;
+  $('ownl').textContent = `Secret word for a friend (${len()} letters)`; $('own').maxLength = len();
+}
+$('kb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { type(b.dataset.k); if (e.detail) b.blur(); } });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input') || document.querySelector('.cvbox')) return;
+  if (e.key === 'Enter') { if (modal || (e.target.closest('button,a,summary') && !G.cur)) return; e.preventDefault(); type('Enter'); }
+  else if (e.key === 'Backspace') { e.preventDefault(); type('Backspace'); } else if (/^[a-zA-Z]$/.test(e.key)) type(e.key.toLowerCase());
+});
+function own() {
+  const w = $('own').value.trim().toLowerCase(), n = len();
+  if (!new RegExp(`^[a-z]{${n}}$`).test(w)) { $('owne').textContent = `Use exactly ${n} letters, A to Z.`; return; }
+  $('own').value = ''; $('owne').textContent = 'Hidden! Hand it over and let them guess.'; newGame(w); document.querySelector('h1').scrollIntoView({ block: 'start' });
+}
+$('ownb').addEventListener('click', own); $('own').addEventListener('keydown', e => { if (e.key === 'Enter') { own(); $('own').blur(); } });
+$('new').addEventListener('click', () => newGame()); $('again').addEventListener('click', () => newGame());
+$('give').addEventListener('click', () => { if (!G.over) end(false, true); });
+onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); newGame(); });
+ClosetVersions.mount({ game: 'mystery-word', onPick: v => { VER = v; newGame(); } });
+const T = (s, m) => `<span class="mw" style="width:auto;display:inline-flex;gap:4px;color:#1d2330">${[...s].map((c, i) => `<i class="${m[i]}" style="width:46px;font-size:24px">${c}</i>`).join('')}</span>`;
+CK.teach({ key: 'mystery-word', title: 'Mystery Word', onOpen: () => { modal = true; }, onClose: () => { modal = false; }, steps: [
+  { t: 'Guess a word', show: [T('train', ['x', 'x', 'x', 'x', 'x'])], p: 'There is a secret word. Type any real word and press Enter to see how close you are.' },
+  { t: 'Teal star: right spot', show: [T('snake', ['y', 'x', 'x', 'x', 'x'])], p: 'S is in the secret word, and it is in the right place. Keep it there!' },
+  { t: 'Orange dot: wrong spot', show: [T('apple', ['x', 'm', 'x', 'x', 'x'])], p: 'P is in the word, but it goes somewhere else. Try it in a new spot.' },
+  { t: 'Play with a friend', p: 'You can also type your own secret word in the panel, then hand it over for someone else to guess.' }
+] });
+if (sv.G && !sv.G.over && sv.G.ver === VER && sv.G.words && sv.G.words[0].length === len()) { G = sv.G; draw(); say(''); } else newGame();
+window.__mw = { get G() { return G; }, mark, type, newGame };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>
