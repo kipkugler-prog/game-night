@@ -9,6 +9,10 @@ The newer card games live in `cardgames.js`.
 - `?dev=1` on either page uses a local test server instead of the live database.
 - Game Night shares the realtime database with Pinewood Party (rooms are separate).
 
+## App icon
+`manifest.webmanifest` + `appicon/` let people add Game Night to a phone or computer as an app that opens `index.html`.
+`app-install.js` runs the "Get the Game Night app" button on the join page. The PNGs are rendered from `appicon/icon.svg`.
+
 ## Game shelf (`play/`)
 Copies of the Game Closet games (minus the family-only ones) that run on their own in any browser:
 card games, quick games, chess, the trivia and study-book games, Lightbulb and more. `play/index.html`
