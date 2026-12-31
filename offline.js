@@ -10,10 +10,16 @@
   if (get()) say(navigator.onLine ? READY : 'You’re offline. These games still work.');
   navigator.serviceWorker.addEventListener('message', e => {
     const m = e.data || {};
-    if (m.saved) { try { localStorage.setItem(DONE, '1'); } catch (_) {} say(READY); }
+    if (m.saved) { try { localStorage.setItem(DONE, '1'); } catch (_) {} say(READY); dispatchEvent(new Event('gn-saved')); }
     else if (get()) return;
     else if (m.saved === false) say('Not fully saved for offline yet. Open this page again with internet to finish.');
     else if ('left' in m) say(`Saving games for offline play… ${m.left} files to go`);
+  });
+  // the shelf's "Save the games" button (vacation panel)
+  addEventListener('gn-save', async () => {
+    if (!navigator.onLine) return say('You need internet to save the games. Try again on Wi-Fi.');
+    say('Saving games for offline play…');
+    (await navigator.serviceWorker.ready).active.postMessage('save');
   });
   addEventListener('load', async () => {
     try {

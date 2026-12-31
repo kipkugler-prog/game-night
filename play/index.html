@@ -67,6 +67,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offs
 .bnote{flex:1;min-width:220px;align-self:center;padding:10px 4px 14px 10px;color:var(--soft);font-size:15px}
 .bnote b{color:var(--ink)}
 footer.wrap{padding-top:68px;padding-bottom:40px;color:var(--soft);font-size:14px}
+.trip{margin-top:16px}
+.trip button{font:700 15px Nunito,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.trip button.main{background:var(--ink);border-color:var(--ink);color:var(--wall)}
+.trip .panel{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;max-width:560px}
+.trip .panel b{display:block;font:700 19px/1.25 Rubik,sans-serif}
+.trip .panel p{margin:4px 0 0;color:var(--soft)}
+.trip .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .count{font:700 14px Rubik,sans-serif;color:var(--soft);margin:10px 0 0}
 @media(max-width:600px){
   .row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 4px}
@@ -86,7 +93,8 @@ footer.wrap{padding-top:68px;padding-bottom:40px;color:var(--soft);font-size:14p
 <body>
 <header class="wrap">
   <div class="top">
-    <div><h1>Game Night Shelf</h1><p class="sub">Every game, free to play in any browser. Pick a box to play; the strip at the top of each game brings you back here. <a href="../" style="color:inherit;font-weight:800">← Game Night home</a></p></div>
+    <div><h1>Game Night Shelf</h1><p class="sub">Every game, free to play in any browser. Pick a box to play; the strip at the top of each game brings you back here. <a href="../" style="color:inherit;font-weight:800">← Game Night home</a></p>
+    <div class="trip" id="trip" role="region" aria-label="Home or vacation"></div></div>
     <div class="who" role="group" aria-label="Who's playing?"><b>Who's playing?</b><div class="seg" id="who"></div></div>
   </div>
   <div id="resume"></div>
@@ -204,7 +212,8 @@ const SHELVES = [['trivia','Trivia & party games'],['learn','Learn something'],[
 const BOOKS = [];
 const WHO = [['all','Everyone'],['group','The whole group'],['two','Two of us'],['solo','Just me']];
 const $ = s => document.querySelector(s);
-let st = {who:'all', last:null, n:{}};
+let st = {who:'all', last:null, n:{}, trip:''}; // trip: '' = home, 'wifi' or 'offline' = on vacation
+let ask = ''; // vacation question on screen: '', 'wifi' or 'offline'
 try { Object.assign(st, JSON.parse(localStorage.getItem('game-closet') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('game-closet', JSON.stringify(st)); } catch (e) {} };
 
@@ -328,15 +337,45 @@ function boxHTML(g) {
   return `<a class="box${fit ? '' : ' dim'}" href="${g.url || g.id + '.html'}"${g.url ? ' target="_blank" rel="noopener"' : ''} data-id="${g.id}" aria-label="${g.name}. ${g.line}${g.url ? ' Opens its own site.' : ''}">${st.last === g.id ? '<span class="ribbon">Last played</span>' : ''}<div class="lid"><div class="art">${LIDS[g.id]()}</div><h3 style="font-family:${g.font},sans-serif;color:${g.ink};background:${g.band};--k:${g.size || 1}">${g.name}</h3></div>
     <div class="info"><p>${g.line}</p><div class="chips">${''}${g.chips.map(c => `<span>${c}</span>`).join('')}${window.ClosetVersions && ClosetVersions.LIST[g.id] ? `<span class="vchip" title="${ClosetVersions.LIST[g.id].v.map(v => v.name).join(', ')}">🔀 ${ClosetVersions.LIST[g.id].v.length} versions</span>` : ''}</div><div class="play"><span>${st.n[g.id] ? `Played ${st.n[g.id]} time${st.n[g.id] > 1 ? 's' : ''}` : 'Not played yet'}</span><i>${g.url ? 'Open TV \u2197' : 'Play'}</i></div></div></a>`;
 }
+/* ---------- home or on vacation: with no internet, only the games saved on this device are shown ---------- */
+const pool = () => st.trip === 'offline' ? GAMES.filter(g => !g.url) : GAMES;
+const isSaved = () => { try { return !!localStorage.getItem('gn-offline-ready'); } catch (e) { return false; } };
+function renderTrip() {
+  const btn = (to, t, main) => `<button type="button" data-trip="${to}"${main ? ' class="main"' : ''}>${t}</button>`;
+  const panel = (h, p, ...b) => `<div class="panel"><b>${h}</b>${p ? `<p>${p}</p>` : ''}<div class="btns">${b.join('')}</div></div>`;
+  $('#trip').innerHTML =
+    ask === 'wifi' ? panel('Do you have Wi-Fi?', '', btn('wifi', 'Yes, I have Wi-Fi', 1), btn('ask-offline', 'No Wi-Fi'), btn('cancel', 'Never mind')) :
+    ask === 'offline' ? panel('Are you offline?', 'You’ll see just the games that work without internet.', btn('offline', 'Yes, I’m offline', 1), btn('wifi', 'No, I have internet'), btn('cancel', 'Never mind')) :
+    st.trip === 'wifi' ? panel('On vacation, with Wi-Fi',
+      isSaved() ? 'Every game works. The shelf games are saved on this device too, so you can keep playing if the Wi-Fi stops.' : 'Every game works. Save them now, while you have Wi-Fi, so you can play without it later.',
+      isSaved() ? '' : btn('save', 'Save the games', 1), btn('ask-offline', 'My Wi-Fi is gone'), btn('home', 'I’m home')) :
+    st.trip === 'offline' ? panel('On vacation, offline',
+      isSaved() ? `These ${pool().length} games work without internet.` : 'The games aren’t saved on this device yet. Get on Wi-Fi once, open this page, and wait for the ✓.',
+      btn('wifi', 'I have Wi-Fi now'), btn('home', 'I’m home')) :
+    btn('start', 'I’m on vacation');
+}
+function trip(to) {
+  if (to === 'save') { dispatchEvent(new Event('gn-save')); return; }
+  if (to === 'start') ask = navigator.onLine ? 'wifi' : 'offline';
+  else if (to === 'ask-offline') ask = 'offline';
+  else { ask = ''; if (to !== 'cancel') { st.trip = to === 'home' ? '' : to; save(); } }
+  render();
+  $('#trip button').focus({preventScroll:true});
+}
+addEventListener('gn-saved', renderTrip);
 function render() {
+  const games = pool();
+  renderTrip();
   $('#who').innerHTML = WHO.map(([k, n]) => `<button data-who="${k}" aria-pressed="${st.who === k}">${n}</button>`).join('');
-  const last = GAMES.find(g => g.id === st.last);
+  const last = games.find(g => g.id === st.last);
   $('#resume').innerHTML = last ? `<a class="resume" href="${last.url || last.id + '.html'}"${last.url ? ' target="_blank" rel="noopener"' : ''} data-id="${last.id}"><span>Pick up where you left off:</span> ${last.name} <i>Play</i></a>` : '';
-  const fits = GAMES.filter(g => st.who === 'all' || g.who.includes(st.who)).length;
-  $('#count').textContent = st.who === 'all' ? `${GAMES.length} games on the shelves` : `${fits} of ${GAMES.length} games fit ${WHO.find(w => w[0] === st.who)[1].toLowerCase()}`;
-  $('#shelves').innerHTML = SHELVES.map(([k, label]) => `<section class="shelf" aria-label="${label}"><div class="row">${GAMES.filter(g => g.shelf === k).map(boxHTML).join('')}${k === 'quick' ? '<div class="empty"><b>Room for the next game</b><p>New games we build land on this shelf.</p></div>' : ''}</div><div class="plank"><span class="label">${label.toUpperCase()}</span></div></section>`).join('');
+  const fits = games.filter(g => st.who === 'all' || g.who.includes(st.who)).length;
+  $('#count').textContent = st.who === 'all' ? `${games.length} games on the shelves` : `${fits} of ${games.length} games fit ${WHO.find(w => w[0] === st.who)[1].toLowerCase()}`;
+  $('#shelves').innerHTML = SHELVES.map(([k, label]) => `<section class="shelf" aria-label="${label}"><div class="row">${games.filter(g => g.shelf === k).map(boxHTML).join('')}${k === 'quick' ? '<div class="empty"><b>Room for the next game</b><p>New games we build land on this shelf.</p></div>' : ''}</div><div class="plank"><span class="label">${label.toUpperCase()}</span></div></section>`).join('');
 }
 document.addEventListener('click', e => {
+  const v = e.target.closest('[data-trip]');
+  if (v) { trip(v.dataset.trip); return; }
   const w = e.target.closest('[data-who]');
   if (w) { st.who = w.dataset.who; save(); render(); return; }
   const b = e.target.closest('a[data-id]');
