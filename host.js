@@ -1,12 +1,14 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { showRules } from './rules.js?v=20261231b';
-import { connect } from './net.js?v=20261231b';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261231b';
-import { ART as PICS } from './cardart.js?v=20261231b';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261231b';
+import { showRules } from './rules.js?v=20261231c';
+import { connect } from './net.js?v=20261231c';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261231c';
+import { ART as PICS } from './cardart.js?v=20261231c';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261231c';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
-const ROOMKEY = 'gn-host-room';
+const ROOMKEY = 'gn-tv-room', KEEP = 30 * 60e3;
+// A new room code every time Game Night is opened. Only a refresh of this same tab (within half an hour) keeps its room, so a bump mid-game doesn't kick everyone out.
+const myRoom = { get() { try { const r = JSON.parse(sessionStorage.getItem(ROOMKEY) || '{}'); return Date.now() - r.seen < KEEP ? r.code : ''; } catch (e) { return ''; } }, save() { try { sessionStorage.setItem(ROOMKEY, JSON.stringify({ code, seen: Date.now() })); } catch (e) {} }, drop() { code = ''; try { sessionStorage.removeItem(ROOMKEY); } catch (e) {} } };
 let net, code, S, P = {}, C = null, INPUTS = {}, ART = {}, inUnsub = null, artUnsub = null, artKey = '', advancing = '', armed = '';
 
 const joinURL = () => location.href.replace(/tv\.html.*$/, '').replace(/[?#].*$/, '');
@@ -101,15 +103,16 @@ async function boot() {
   $('#stage').innerHTML = `<div class="center"><h2 class="qbig">Setting up the room…</h2></div>`;
   try { net = await connect(); } catch (e) { $('#stage').innerHTML = `<div class="center"><h2 class="qbig">Couldn't connect</h2><p class="sub">Check the internet connection, then reload this page.</p></div>`; return; }
   // resume this TV's room if it still exists
-  let saved = ''; try { saved = localStorage.getItem(ROOMKEY) || ''; } catch (e) {}
+  try { localStorage.removeItem('gn-host-room'); } catch (e) {} // older versions kept one code for good
+  const saved = myRoom.get();
   if (saved) { const meta = await net.get(`rooms/${saved}/meta`); if (meta && meta.host === net.uid) { code = saved; S = await net.get(`rooms/${saved}/state`); } }
   if (!code || !S) {
     for (let tries = 0; tries < 20; tries++) { const c = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); if (!(await net.get(`rooms/${c}/meta`))) { code = c; break; } }
     await net.set(room(), { meta: { host: net.uid, created: net.now(), v: 1 } });
     S = { v: 1, game: 'lobby', phase: 'lobby', key: 'lobby', n: 0, cup: {}, view: {}, seq: 0 };
     await net.set(room('state'), S);
-    try { localStorage.setItem(ROOMKEY, code); } catch (e) {}
   }
+  myRoom.save(); setInterval(() => { if (code) myRoom.save(); }, 15e3);
   S.cup = obj(S.cup);
   net.on(room('players'), v => { P = obj(v); onPlayers(); });
   loadQuestions();
@@ -394,7 +397,7 @@ $('#end').onclick = e => {
 $('#howgame').onclick = () => showRules(GAMES, S.game);
 $('#newroom').onclick = e => {
   const b = e.currentTarget;
-  if (b.dataset.arm) { try { localStorage.removeItem(ROOMKEY); } catch (x) {} location.reload(); }
+  if (b.dataset.arm) { myRoom.drop(); location.reload(); }
   else { b.dataset.arm = '1'; b.textContent = 'Tap again for a new room code'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New room'; }, 3000); }
 };
 boot();
