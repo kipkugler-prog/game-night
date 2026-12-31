@@ -1,5 +1,5 @@
 // "How to play": short steps for every game, shown on the TV (each game card, and during a game) and on phones.
-import { esc } from './common.js?v=20261230a';
+import { esc } from './common.js?v=20261231a';
 export const RULES = {
   trivia: ['A question pops up on the TV with answers to choose from.', 'Everyone taps an answer on their phone at the same time.', 'A right answer scores 500 to 1,000 points. The faster you are, the more you get.', 'Most points after the last question wins.'],
   idea: ['The TV shows a description of an idea.', 'Tap the idea it describes on your phone.', 'Faster right answers score more. Most points wins.'],

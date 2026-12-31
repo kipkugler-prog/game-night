@@ -1,11 +1,12 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261230a';
-import './sketch-art.js?v=20261230a';
-import './guess-symbol-data.js?v=20261230a';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261230a';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261230a';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261230a';
+import { CARD_GAMES } from './cardgames.js?v=20261231a';
+import './sketch-art.js?v=20261231a';
+import './doodle-art.js?v=20261231a';
+import './guess-symbol-data.js?v=20261231a';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261231a';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261231a';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261231a';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1827,8 +1828,9 @@ quip.bot = function (H, u) {
 };
 doodle.bot = function (H, u) {
   const S = H.S;
-  if (S.phase === 'draw') return later({ s: BOT_DOODLE }, 10, 20);
-  if (S.phase === 'title') return S.view.artist === u ? null : later({ t: pick(BOT_TITLES) }, 6, 14);
+  // robots draw a real picture of their own prompt, and write a believable fake title (another prompt)
+  if (S.phase === 'draw') return later({ s: (window.DOODLE_ART || {})[obj(S.g.prompts)[u]] || BOT_DOODLE }, 10, 20);
+  if (S.phase === 'title') { if (S.view.artist === u) return null; const real = obj(S.g.prompts)[S.view.artist], fakes = arr(H.C.doodles).filter(p => p !== real); return later({ t: fakes.length && Math.random() < .8 ? pick(fakes) : pick(BOT_TITLES) }, 6, 14); }
   return undefined;
 };
 sketch.bot = (H, u) => H.S.phase === 'pick' && u === H.S.g.drawer ? later({ a: Math.floor(Math.random() * 3), t: H.now() }, 2, 4) : null;

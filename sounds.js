@@ -42,8 +42,8 @@ const DEF = [
   ["purr", "Cat purr", "😻", 1.44],
   ["cow", "Cow moo", "🐮", 1.86],
   ["sheep", "Sheep baa", "🐑", 2.53],
-  ["goat", "Goat", "🐐", 0.94],
-  ["horse", "Horse neigh", "🐴", 1.57],
+  ["goat", "Baby goat", "🐐", 0.94],
+  ["horse", "Pony neigh", "🐴", 1.57],
   ["pig", "Pig oink", "🐷", 2.3],
   ["chicks", "Baby chicks", "🐣", 0.71],
   ["trot", "Horse trotting", "🏇", 2.53],
@@ -119,12 +119,12 @@ const DEF = [
   ["laser", "Laser", "🔫", 0.47],
   ["rooster", "Rooster crowing", "🐓", 1.61],
   ["hen", "Chicken clucking", "🐔", 1.37],
-  ["baby", "Baby crying", "👶", 3.0],
+  ["baby", "Baby hiccups", "👶", 3.0],
   ["toilet", "Toilet flush", "🚽", 3.0],
   ["vacuum", "Vacuum cleaner", "🧹", 3.0],
   ["knock", "Knock knock", "✊", 1.1],
   ["creak", "Creaky door", "🚪", 2.6],
-  ["steps", "Footsteps", "👣", 3.0],
+  ["steps", "Squishy footsteps", "👣", 3.0],
   ["chainsaw", "Chainsaw", "🪚", 3.0],
   ["typing", "Typing", "💻", 2.65],
   ["can", "Opening a can", "🥫", 0.81],
@@ -142,7 +142,7 @@ const BY = Object.fromEntries(DEF.concat(EXTRA).map(d => [d[0], d]));
 export const SOUNDS = DEF.map(([id, name, emoji, len]) => ({ id, name, emoji, len }));
 export const soundName = id => (BY[id] ? BY[id][1] : id);
 export const soundEmoji = id => (BY[id] ? BY[id][2] : '🔊');
-const V = '20261230a', bufs = {}, loading = {};
+const V = '20261231a', bufs = {}, loading = {};
 // spoken lines (v_) are recorded by a woman (_f) and a man (_m); they take turns, so it's never the same voice twice in a row
 // (w_ lines are the game's host)
 const spoken = id => /^v_/.test(id);
