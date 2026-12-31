@@ -29,6 +29,7 @@ self.addEventListener('fetch', e => {
 async function page(e, u) {
   const key = keyOf(u), c = await caches.open(FILES), rel = key.slice(BASE.length);
   const shelf = rel.startsWith('play/');
+  if (shelf && await isLite()) { const s = await c.match(key); if (s) return s; }
   // "no-cache" asks the website if the file changed, so an old browser copy never replaces a newer saved one
   const live = (shelf ? fetch(u.href, { cache: 'no-cache' }) : fetch(e.request)).then(r => {
     if (shelf && r.redirected) return Response.redirect(r.url);
@@ -49,8 +50,17 @@ async function font(url) {
   return r;
 }
 
+// "lite" = the person is on a phone hotspot: play from the saved copies and leave the internet alone
+let lite = null;
+const isLite = async () => lite ??= !!(await (await caches.open(FILES)).match(BASE + 'lite'));
+async function setLite(on) {
+  lite = on; const c = await caches.open(FILES);
+  return on ? c.put(BASE + 'lite', new Response('1')) : c.delete(BASE + 'lite');
+}
+
 let saving = null;
 self.addEventListener('message', e => {
+  if (e.data && 'lite' in Object(e.data)) return e.waitUntil(setLite(e.data.lite));
   if (e.data !== 'save') return;
   saving ||= save().finally(() => { saving = null; });
   e.waitUntil(saving.then(() => tell({ saved: true }), () => tell({ saved: false })));
