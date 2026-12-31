@@ -1,9 +1,9 @@
 // TV / host screen. The TV runs the game: it owns the room, the timers and the scoring.
-import { showRules } from './rules.js?v=20261231a';
-import { connect } from './net.js?v=20261231a';
-import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261231a';
-import { ART as PICS } from './cardart.js?v=20261231a';
-import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261231a';
+import { showRules } from './rules.js?v=20261231b';
+import { connect } from './net.js?v=20261231b';
+import { $, $$, esc, clean, obj, arr, loadContent, loadDeck, DECKS, DECK_TOTAL, DECK_CREDIT, avatar, animateStrokes, PCOLORS } from './common.js?v=20261231b';
+import { ART as PICS } from './cardart.js?v=20261231b';
+import { GAMES, ORDER, rankTV, TROPHY, champLine, BOT_NAMES, BOT_MIN, botMove } from './games.js?v=20261231b';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const ROOMKEY = 'gn-host-room';
@@ -252,7 +252,7 @@ function render() {
   if (S.phase === 'final') {
     const g = GAMES[S.game], scores = obj(S.view && S.view.scores), won = Object.values(scores).some(v => v > 0);
     const confetti = won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 7) * .22}s;--r:${(i * 53) % 360}deg;--c:${['#ffd23f', '#45c6bf', '#ff7aa8', '#ffffff', '#ffa94d', '#b9a3ff'][i % 6]}"></i>`).join('')}</div>` : '';
-    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick${S.view && S.view.kick ? ' won' : ''}">${esc((S.view && S.view.kick) || g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}${pickMode === 'vote' ? '<button class="go big" id="votenext">🗳️ Vote on the next game</button>' : ''}<button class="go big${pickMode === 'vote' ? ' ghost' : ''}" id="tolobby">Back to the game menu</button></div></div>`;
+    $('#stage').innerHTML = `<div class="finalwrap">${confetti}<div class="champ">${TROPHY}<div><p class="kick${S.view && S.view.kick ? ' won' : ''}">${esc((S.view && S.view.kick) || g.name)}</p><h2>${esc((S.view && S.view.champ) || champLine(scores, P))}</h2></div></div><div class="finalmain">${rankTV(scores, P, 'Final scores', 10)}</div><div class="finalside">${rankTV(S.cup, P, 'Game Night Cup · all games tonight', 8)}${pickMode === 'vote' ? '<button class="go big" id="votenext">🗳️ Vote on the next game</button>' : ''}<button class="go big${pickMode === 'vote' ? ' ghost' : ''}" id="tolobby">Back to the game menu</button><a class="go big ghost" id="toshelf" href="play/" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">🗄️ Game Night Closet</a></div></div>`;
     $('#tolobby').onclick = toLobby; if ($('#votenext')) $('#votenext').onclick = () => { toLobby(); startVote(); }; renderProgress(); if (g.onFinal) g.onFinal(S); return;
   }
   $('#stage').innerHTML = `<div class="anim${again ? ' still' : ''}" data-phase="${esc(S.phase)}" style="--gc:${game.color}">${game.tv(S, P) || ''}</div>`;
