@@ -55,6 +55,14 @@
 .vbars li.win{border-color:#2b8ad1;background:color-mix(in srgb,#2b8ad1 14%,var(--card))}
 .vbars li span{flex:1}.vbars li em{font-style:normal;color:var(--soft)}
 #over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
+.xadd{justify-self:start}
+.xbox{border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:10px}
+.xbox h3{font:800 19px Nunito,system-ui,sans-serif;margin:0}
+.xpl{display:flex;flex-wrap:wrap;gap:8px}
+.xpl button{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 14px 6px 8px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 15px/1.2 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}
+.xpl button .tok{width:26px;height:26px;flex:none}
+.xpl button small{color:var(--soft);font-weight:700}
+.xpl button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
 </style>
 </head>
 <body>
@@ -79,7 +87,9 @@ let count = ['5', '10', '15'].includes(s0.count) ? s0.count : '5';
 let tops = Array.isArray(s0.tops) && s0.tops.filter(t => TOPICS.some(x => x.id === t)).length ? s0.tops.filter(t => TOPICS.some(x => x.id === t)) : ['flags', 'signs', 'money', 'keys'];
 let names = Array.isArray(s0.names) && s0.names.length ? s0.names.slice(0, 8).map(String) : [''];
 let tvote = !!s0.tvote; // everyone votes to add one more topic before the game
-const save = () => store.set(K, { lvl, count, tops, names, tvote });
+let extra = Array.isArray(s0.extra) ? s0.extra.slice(0, 8).map(a => Array.isArray(a) ? a.filter(id => TOPICS.some(t => t.id === id)) : []) : [];
+let xOpen = false, xWho = -1;
+const save = () => store.set(K, { lvl, count, tops, names, tvote, extra });
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
@@ -121,12 +131,25 @@ function setup() {
     <h2>Tonight’s topics</h2><p class="hint">Tap as many as you like. The game only uses the ones with a check.</p>
     <div class="gen" id="gen">${TOPICS.map(t => `<button type="button" data-t="${t.id}" aria-pressed="${tops.includes(t.id)}"><span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span></button>`).join('')}</div>
     <button type="button" class="vtog" id="tvote" aria-pressed="${tvote}">🗳️ Before the game starts, everyone votes to add one more topic</button>
+    ${xHTML()}
     <p class="jerr" id="serr"></p>
     <button class="btn primary big" id="go" type="button">Start</button></div>`;
   onSeg('lvl', v => { lvl = v; save(); press('lvl', lvl); $('lvlTip').textContent = LEVELS[lvl].tip; });
   status('One player or more.');
 }
 // everyone votes (passing the device) to add one more topic to tonight's topics
+const XSTYLE = () => '', XCHIP = t => `<span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.items.length} symbols</small></span>`;
+// "Add more": tonight's topics are shared; each player can also have extra topics just for their turns
+const pname = i => (names[i] || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`);
+function xHTML() {
+  const has = extra.some(a => a && a.length);
+  if (!xOpen && !has) return '<button class="btn sm xadd" id="xadd" type="button">＋ Add more topics for one player</button>';
+  const tn = id => { const t = TOPICS.find(x => x.id === id); return t ? t.name : id; };
+  return `<div class="xbox"><h3>Extra topics for one player</h3><p class="hint">Everyone shares tonight's topics. Tap a player to add topics just for them: on their turns they also get questions from their extra topics.</p>
+    <div class="xpl">${names.map((n, i) => `<button type="button" data-xp="${i}" aria-pressed="${xWho === i}"><span class="tok" aria-hidden="true">${tok(i)}</span><span>${esc(pname(i))}<br><small>${(extra[i] || []).length ? '+ ' + esc(extra[i].map(tn).join(', ')) : 'Tap to add topics'}</small></span></button>`).join('')}</div>
+    ${xWho >= 0 && xWho < names.length ? `<p class="hint">Extra topics just for <b>${esc(pname(xWho))}</b>:</p><div class="gen">${TOPICS.filter(t => !tops.includes(t.id)).map(t => `<button type="button" data-x="${t.id}"${XSTYLE(t)} aria-pressed="${(extra[xWho] || []).includes(t.id)}">${XCHIP(t)}</button>`).join('') || '<p class="hint">Every topic is already in tonight’s topics.</p>'}</div><button class="btn sm" id="xdone" type="button" style="justify-self:start">Done</button>` : ''}</div>`;
+}
+const playerTopics = i => [...new Set(tops.concat(extra[i] || []))].filter(id => TOPICS.some(t => t.id === id));
 function voteStart() {
   const rest = TOPICS.filter(t => !tops.includes(t.id));
   const vnames = names.map((n, i) => (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`));
@@ -154,11 +177,11 @@ function voteResult() {
   status('The vote is in!');
 }
 function start() {
-  const pl = names.map((n, i) => ({ name: (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`), score: 0 }));
-  let all = []; for (const t of TOPICS.filter(t => tops.includes(t.id))) for (const it of t.items) all.push([t, it]);
-  const n = +count * pl.length; let list = [];
-  while (list.length < n) list = list.concat(shuffle(all.slice()));
-  S = { players: pl, k: 0, list: list.slice(0, n), lvl, phase: 'ask' }; topHTML();
+  const pl = names.map((n, i) => ({ name: pname(i), score: 0 }));
+  // each player gets symbols from tonight's topics plus their own extra topics
+  const mine = pl.map((_, i) => { const ids = new Set(playerTopics(i)); let all = []; for (const t of TOPICS.filter(t => ids.has(t.id))) for (const it of t.items) all.push([t, it]); let l = []; while (all.length && l.length < +count) l = l.concat(shuffle(all.slice())); return l.slice(0, +count); });
+  const n = +count * pl.length, list = []; for (let k = 0; k < n; k++) { const q = mine[k % pl.length][Math.floor(k / pl.length)]; if (q) list.push(q); }
+  S = { players: pl, k: 0, list, lvl, phase: 'ask' }; topHTML();
   ask();
 }
 function ask() {
@@ -201,7 +224,11 @@ $('board').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S) return;
   const id = b.id;
   if (S.phase === 'setup') {
-    const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); save(); setup(); return; }
+    const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); extra.splice(+rm, 1); xWho = -1; save(); setup(); return; }
+    if (id === 'xadd') { xOpen = true; setup(); return; }
+    if (b.dataset.xp != null) { const i = +b.dataset.xp; xWho = xWho === i ? -1 : i; xOpen = true; setup(); return; }
+    if (b.dataset.x && xWho >= 0) { const t = b.dataset.x, a = extra[xWho] || []; while (extra.length <= xWho) extra.push([]); extra[xWho] = a.includes(t) ? a.filter(x => x !== t) : a.concat(t); save(); setup(); return; }
+    if (id === 'xdone') { xWho = -1; setup(); return; }
     if (id === 'add') { names.push(''); save(); setup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); return; }
     const tb = b.dataset.t; if (tb) { tops = tops.includes(tb) ? tops.filter(x => x !== tb) : tops.concat(tb); save(); b.setAttribute('aria-pressed', tops.includes(tb)); $('serr').textContent = ''; return; }
     if (id === 'tvote') { tvote = !tvote; save(); b.setAttribute('aria-pressed', tvote); return; }
