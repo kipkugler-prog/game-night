@@ -1,9 +1,9 @@
 // "How to play": short steps for every game, shown on the TV (each game card, and during a game) and on phones.
-import { esc } from './common.js?v=20261231b';
+import { esc } from './common.js?v=20261231c';
 export const RULES = {
   trivia: ['A question pops up on the TV with answers to choose from.', 'Everyone taps an answer on their phone at the same time.', 'A right answer scores 500 to 1,000 points. The faster you are, the more you get.', 'Most points after the last question wins.'],
   idea: ['The TV shows a description of an idea.', 'Tap the idea it describes on your phone.', 'Faster right answers score more. Most points wins.'],
-  survey: ['First, everyone answers a few quick questions about themselves on their phone.', 'Then the TV quizzes the group, like “What is Riley’s favorite food?”', 'Tap your guess. Faster right answers score more.', 'When a question is about you, you score 100 for each person who gets it right.'],
+  survey: ['First, everyone answers a few quick questions about themselves on their phone.', 'Then the TV quizzes the group, like “What is Sam’s favorite food?”', 'Tap your guess. Faster right answers score more.', 'When a question is about you, you score 100 for each person who gets it right.'],
   truths: ['On your phone, type two true things about yourself and one lie.', 'The TV shows each person’s three, all mixed up.', 'Tap the one you think is the lie. Faster right answers score more.', 'When it’s yours, you score 300 for every person you fool.'],
   mash: ['One person is the judge and picks a silly prompt.', 'Everyone else gets six sounds. Tap ▶ to hear one, then pick two that fit the prompt.', 'The TV plays every pair out loud.', 'The judge picks the best pair, and that player wins a trophy.', 'The judge changes every round. Most trophies wins!', 'Didn’t pick in time? You get two random sounds.'],
   fibs: ['The TV shows a true fact with a word missing.', 'Type a fake word that could fit, to trick the others.', 'Then find the real word among all the fakes.', 'You score 1,000 for finding the real one, and 500 for each person who falls for your fake.'],

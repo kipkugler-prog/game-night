@@ -1,12 +1,12 @@
 // Game Night's games. Each game has host logic (start/next, run only on the TV) and two views: tv() and phone().
 // The TV is the referee: it writes the game state; phones only send their own answers.
-import { CARD_GAMES } from './cardgames.js?v=20261231b';
-import './sketch-art.js?v=20261231b';
-import './doodle-art.js?v=20261231b';
-import './guess-symbol-data.js?v=20261231b';
-import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261231b';
-import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261231b';
-import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261231b';
+import { CARD_GAMES } from './cardgames.js?v=20261231c';
+import './sketch-art.js?v=20261231c';
+import './doodle-art.js?v=20261231c';
+import './guess-symbol-data.js?v=20261231c';
+import { esc, shuffle, pick, norm, arr, obj, ANS, LEVELS, imgURL, calRing, MONTHS, avatar, DECKS, DECK_IDS, tidy, near, lev, INK, PEN, drawStrokes } from './common.js?v=20261231c';
+import { ART, ART_OPTS, artOf, artVars } from './cardart.js?v=20261231c';
+import { SOUNDS, soundName, soundEmoji, play, playPair, pairLen, load as loadSound, preloadAll } from './sounds.js?v=20261231c';
 
 const T = { idea: 25, ask: 20, spinAsk: 30, draw: 90, title: 45, vote: 25, write: 50, quipWrite: 90, quipVote: 15, truths: 30, guess: 20, flip: 25, who: 15 };
 const speedPts = (t, t0, dur) => 500 + Math.round(500 * Math.max(0, Math.min(1, 1 - ((t || 0) - t0) / (dur * 1000))));
@@ -1305,7 +1305,7 @@ const hang = {
   }
 };
 
-// ---------- Survey Trivia ("Riley's Trivia") ----------
+// ---------- Survey Trivia  ----------
 // Everyone fills out a quick survey on their phone. Then the TV builds trivia questions from the answers.
 // Answers are tidied (misspellings fixed, near-matches merged), and the finished survey is saved on this TV to replay later.
 const SURVEY = [
@@ -1328,7 +1328,7 @@ const SV = id => SURVEY.find(x => x.id === id);
 const SURVEY_SAVE = 'gn-survey-last';
 const survey = {
   id: 'survey', name: 'Survey Trivia', color: '#d9488b',
-  blurb: 'Everyone answers a quick survey on their phone. Then the TV quizzes you on each other: “What is Riley’s favorite food?”',
+  blurb: 'Everyone answers a quick survey on their phone. Then the TV quizzes you on each other: “What is Sam’s favorite food?”',
   settings: [{ k: 'title', label: 'Name', text: 'Our Trivia', max: 32 }, { k: 'len', label: 'Survey', opts: [[5, 'Quick: 5 questions'], [8, 'Longer: 8 questions'], [0, 'Replay the last survey']], def: 5 }, { k: 'n', label: 'Questions', opts: [[10, '10'], [15, '15'], [20, '20']], def: 10 }],
   check: (C, ps) => ps.length < 2 ? 'Needs at least 2 players.' : '',
   start(H, o) {

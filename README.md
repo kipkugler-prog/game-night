@@ -7,7 +7,7 @@ The newer card games live in `cardgames.js`.
 
 - All questions live in `content.js`. Edit it and push to change them.
 - `?dev=1` on either page uses a local test server instead of the live database.
-- Game Night shares the realtime database with Pinewood Party (rooms are separate).
+- The TV gets a new 4-letter room code every time it is opened. Refreshing the same tab keeps the code for up to 30 minutes.
 
 ## App icon
 `manifest.webmanifest` + `appicon/` let people add Game Night to a phone or computer as an app that opens `index.html`.

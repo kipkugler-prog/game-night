@@ -1,15 +1,16 @@
 // Phone / player screen: join with a room code, then answer, draw and vote.
-import { showRules } from './rules.js?v=20261231b';
-import { connect } from './net.js?v=20261231b';
-import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261231b';
-import { GAMES, TROPHY } from './games.js?v=20261231b';
+import { showRules } from './rules.js?v=20261231c';
+import { connect } from './net.js?v=20261231c';
+import { $, $$, esc, obj, arr, avatar, PCOLORS, LEVELS, INK, PEN, drawStrokes } from './common.js?v=20261231c';
+import { GAMES, TROPHY } from './games.js?v=20261231c';
 
 const KEY = 'gn-join';
 let net, code = '', me = '', S = null, P = {}, mine = null, mineKey = '', shown = '', unsubs = [], pad = null, autoSent = '', lastPts = -1, shownBase = '';
 const room = p => `rooms/${code}${p ? '/' + p : ''}`;
 const app = $('#app');
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
-const save = o => { try { localStorage.setItem(KEY, JSON.stringify({ ...saved, ...o })); } catch (e) {} };
+const fresh = Date.now() - (saved.at || 0) < 30 * 60e3; // the TV gets a new code every time, so an old code is no use later
+const save = o => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(saved, o))); } catch (e) {} };
 
 // little pine trees (used on the final screen), and the Game Night star logo
 const STAR = '<svg class="jlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" fill="currentColor"/></svg>';
@@ -21,11 +22,11 @@ const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: '
 
 async function boot() {
   const qc = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-  joinForm(qc || saved.code || '', '');
+  joinForm(qc || (fresh && saved.code) || '', '');
   try { net = await connect(); me = net.uid; } catch (e) { $('#jerr').textContent = 'Couldn’t connect. Check your internet, then reload.'; $('#jgo').textContent = 'Not connected'; return; }
   const go = $('#jgo'); if (go) { go.disabled = false; go.textContent = 'Join the game'; }
   // rejoin automatically after a reload if this phone was already in the room
-  if (saved.code && (!qc || qc === saved.code)) {
+  if (saved.code && fresh && (!qc || qc === saved.code)) {
     const p = await net.get(`rooms/${saved.code}/players/${me}`);
     if (p && p.name && !p.kicked) { code = saved.code; enter(p.name, p.level || 'I'); }
   }
@@ -82,7 +83,8 @@ async function enter(name, level) {
   await net.update(room('players/' + me), p);
   net.onDisconnectUpdate(room('players/' + me), { online: false });
   net.onConnected(ok => { if (ok && code) net.update(room('players/' + me), { online: true }); });
-  save({ code, name, level });
+  save({ code, name, level, at: Date.now() });
+  if (!window.__seen) window.__seen = setInterval(() => { if (code) save({ code, at: Date.now() }); }, 30e3);
   unsubs.forEach(u => u()); unsubs = [];
   unsubs.push(net.on(room('players'), v => {
     P = obj(v); const mp = P[me];
