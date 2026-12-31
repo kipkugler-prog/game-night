@@ -9,6 +9,11 @@ The newer card games live in `cardgames.js`.
 - `?dev=1` on either page uses a local test server instead of the live database.
 - Game Night shares the realtime database with Pinewood Party (rooms are separate).
 
+## Playing without internet
+`sw.js` + `offline.js` save the game shelf on the device, so its games work offline after one visit. **After changing anything
+in `play/`, run `node tools/offline-list.js`** and commit `offline-files.json`, so saved copies update.
+The TV games always need the internet.
+
 ## Game shelf (`play/`)
 Copies of the Game Closet games (minus the family-only ones) that run on their own in any browser:
 card games, quick games, chess, the trivia and study-book games, Lightbulb and more. `play/index.html`
