@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Night Trivia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Fredoka:wght@500;700&family=Patrick+Hand&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<style>
+/* Game Night Trivia: the Game Night TV trivia topics, on one screen. Pick tonight's topics, take turns. */
+.setup,.play{display:grid;gap:14px}
+.setup h2,.play h2{font:700 26px/1.1 Fredoka,sans-serif;margin:0}
+.soft{color:var(--soft);font-weight:600;margin:0}
+.hint{font-size:14px;color:var(--soft);font-weight:600;margin:0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;gap:8px;align-items:center}
+.plist .tok{width:28px;height:28px}
+.plist input{flex:1;font-weight:700}
+.x{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--soft);font:700 22px/1 Nunito,system-ui,sans-serif;cursor:pointer}
+.big{min-height:56px!important;font-size:19px!important}
+.gen{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.gen button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 16px/1.2 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}
+.gen button .ge{font:26px/1 'Noto Color Emoji',sans-serif}
+.gen button small{display:block;font-size:12px;color:var(--soft);font-weight:700}
+.gen button[aria-pressed=true]{border-color:var(--tc,#5b3fd1);background:color-mix(in srgb,var(--tc,#5b3fd1) 14%,var(--card))}
+.gen button[aria-pressed=true]::after{content:'✓';margin-left:auto;font-weight:800;color:var(--tc,#5b3fd1)}
+.qcard{background:#1b1f4a;color:#fff;border-radius:20px;padding:20px 22px;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+.qcard .tp{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--tc);color:#fff;font:800 14px Nunito,sans-serif}
+.qcard .tp i{font-style:normal;font-family:'Noto Color Emoji',sans-serif}
+.qcard p.q{font:700 clamp(22px,3.6vw,30px)/1.25 Fredoka,sans-serif;margin:12px 0 0}
+.lead{font:700 20px/1.2 Fredoka,sans-serif;margin:0}
+.worth{display:inline-block;font:800 15px/1 Nunito,sans-serif;background:#ffd23f;color:#3a2a00;border-radius:999px;padding:6px 12px;justify-self:start}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{min-height:58px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 18px/1.25 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 4px 0 var(--line)}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.opt.dim{opacity:.55}
+.ans{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:12px 16px;margin:0}
+.ans b{font:700 24px/1.2 Fredoka,sans-serif;display:block}
+.ans small{color:var(--soft);font-weight:700}
+.vtog{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:2px dashed var(--line);background:var(--card);color:var(--ink);font:700 16px/1.3 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}
+.vtog[aria-pressed=true]{border-style:solid;border-color:#5b3fd1;background:color-mix(in srgb,#5b3fd1 12%,var(--card))}
+.vtog::before{content:'';flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);background:var(--card)}
+.vtog[aria-pressed=true]::before{content:'✓';display:grid;place-items:center;background:#5b3fd1;border-color:#5b3fd1;color:#fff;font-weight:800}
+.vbars{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.vbars li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);font-weight:800}
+.vbars li.win{border-color:#5b3fd1;background:color-mix(in srgb,#5b3fd1 14%,var(--card))}
+.vbars li span{flex:1}.vbars li em{font-style:normal;color:var(--soft)}
+.credit{font-size:12px;color:var(--soft);margin:0}
+#over{align-items:start}#over .win{position:sticky;top:max(16px,14vh)}
+</style>
+</head>
+<body>
+<script src="gn-trivia/topics.js"></script>
+<script src="qg.js"></script>
+<script>
+{
+const Q = QG.solo({ title: 'Game Night Trivia', mainWidth: '760px' });
+const { $, esc, store, seg, onSeg, press, help } = Q;
+const K = 'closet-gn-trivia';
+const { TOPICS, DATA, CREDIT } = window.GN_TRIVIA;
+const LEVELS = {
+  easy: { name: 'Easy', has: ['B'], tip: 'Easy questions only. 1 point each.' },
+  mixed: { name: 'Mixed', has: ['B', 'I', 'X'], tip: 'Easy, medium and hard questions. Easy 1, medium 2, hard 3 points.' },
+  hard: { name: 'Hard', has: ['I', 'X'], tip: 'Medium and hard questions only. Medium 2, hard 3 points.' }
+};
+const PTS = { B: 1, I: 2, X: 3 };
+const COLORS = ['#1f5bd8', '#d63c2a', '#1d7a46', '#8a3fd1', '#d06a0a', '#0f8a8a', '#c2347a', '#5b6472'];
+const DEF = ['kids', 'world1', 'science', 'geo'];
+const ok = id => TOPICS.some(x => x.id === id);
+const s0 = store.get(K, {});
+let lvl = LEVELS[s0.lvl] ? s0.lvl : 'mixed';
+let count = ['5', '10', '15'].includes(s0.count) ? s0.count : '5';
+let tops = Array.isArray(s0.tops) && s0.tops.filter(ok).length ? s0.tops.filter(ok) : DEF.slice();
+let names = Array.isArray(s0.names) && s0.names.length ? s0.names.slice(0, 8).map(String) : [''];
+let tvote = !!s0.tvote;
+const save = () => store.set(K, { ...store.get(K, {}), lvl, count, tops, names, tvote });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const topic = id => TOPICS.find(t => t.id === id);
+const tchip = t => `<span class="ge" aria-hidden="true">${t.em}</span><span>${esc(t.name)}<small>${t.n.toLocaleString()} questions</small></span>`;
+// each topic's questions live in their own file, loaded only when the game needs them
+function load(ids) {
+  return Promise.all(ids.filter(id => !DATA[id]).map(id => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'gn-trivia/' + id + '.js'; s.onload = res; s.onerror = () => rej(id); document.head.appendChild(s); })));
+}
+let S = null;
+const nameOf = p => S.players[p].name, colorOf = p => COLORS[p % 8];
+const tok = p => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="${COLORS[p % 8]}"/><text x="12" y="16.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="13" fill="#fff">${esc(((S && S.players[p] ? S.players[p].name : names[p]) || String(p + 1)).trim().charAt(0).toUpperCase() || p + 1)}</text></svg>`;
+const status = t => { $('status').textContent = t; };
+
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
+  <div><span class="lbl">Questions for each player</span>${seg('count', [['5', '5'], ['10', '10'], ['15', '15']], count)}</div>
+  ${help(['The same trivia topics as Game Night TV, on one screen.', 'Pick tonight’s topics, then take turns answering. Pass the screen to the next player.', '<b>Easy</b> questions are worth 1 point, <b>medium</b> 2 and <b>hard</b> 3.', 'Want everyone to have a say? Turn on <b>everyone votes</b>: each player votes, and the topic with the most votes is added.', 'Most points wins.'])}
+  <p class="credit">${esc(CREDIT)}</p>`;
+
+function topHTML() {
+  if (!S || !S.players.length) { $('top').innerHTML = ''; return; }
+  $('top').innerHTML = `<div class="scores">${S.players.map((pl, p) => `<div class="chip" id="c${p}" style="--pc:${colorOf(p)}"><span class="tok" aria-hidden="true">${tok(p)}</span><span class="nm">${esc(pl.name)}</span><b class="sc" id="s${p}" aria-label="points">${pl.score}</b></div>`).join('')}</div>`;
+}
+function chips(active) { if (!S) return; S.players.forEach((pl, p) => { const c = $('c' + p); if (!c) return; $('s' + p).textContent = pl.score; c.classList.toggle('on', p === active); }); }
+
+function setup() {
+  $('over').hidden = true;
+  S = { phase: 'setup', players: [] }; topHTML();
+  if (!names.length) names.push('');
+  $('board').innerHTML = `<div class="setup"><h2>Who's playing?</h2><p class="soft">Game Night's trivia on one screen. One player or more, taking turns.</p>
+    <ol class="plist" id="plist">${names.map((n, i) => `<li><span class="tok" aria-hidden="true">${tok(i)}</span><input data-i="${i}" maxlength="14" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${names.length > 1 ? `<button class="x" type="button" data-rm="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`).join('')}</ol>
+    ${names.length < 8 ? '<button class="btn sm" id="add" type="button" style="justify-self:start">+ Add player</button>' : ''}
+    <h2>How hard?</h2>${seg('lvl', Object.entries(LEVELS).map(([id, L]) => [id, L.name]), lvl)}
+    <p class="hint" id="lvlTip">${LEVELS[lvl].tip}</p>
+    <h2>Tonight’s topics</h2><p class="hint">Tap as many as you like. The game only uses the ones with a check.</p>
+    <div class="gen" id="gen">${TOPICS.map(t => `<button type="button" data-t="${t.id}" style="--tc:${t.color}" aria-pressed="${tops.includes(t.id)}">${tchip(t)}</button>`).join('')}</div>
+    <button type="button" class="vtog" id="tvote" aria-pressed="${tvote}">🗳️ Before the game starts, everyone votes to add one more topic</button>
+    <p class="jerr" id="serr"></p>
+    <button class="btn primary big" id="go" type="button">Start</button></div>`;
+  onSeg('lvl', v => { lvl = v; save(); press('lvl', lvl); $('lvlTip').textContent = LEVELS[lvl].tip; });
+  status('One player or more.');
+}
+function voteStart() {
+  const rest = TOPICS.filter(t => !tops.includes(t.id));
+  const vnames = names.map((n, i) => (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`));
+  S = { phase: 'vote', players: [], rest, vnames, vk: 0, counts: rest.map(() => 0) }; topHTML();
+  voteTurn();
+}
+function voteTurn() {
+  const who = S.vnames[S.vk];
+  $('board').innerHTML = `<div class="setup"><h2>${esc(who)}, vote for one more topic!</h2><p class="soft">${S.vnames.length > 1 ? 'Everyone else, look away. ' : ''}Tonight's topics so far: ${esc(TOPICS.filter(t => tops.includes(t.id)).map(t => t.name).join(', '))}.</p>
+    <div class="gen">${S.rest.map((t, i) => `<button type="button" data-v="${i}" style="--tc:${t.color}">${tchip(t)}</button>`).join('')}</div></div>`;
+  status(`Vote ${S.vk + 1} of ${S.vnames.length}.`);
+}
+function votePass() {
+  $('board').innerHTML = `<div class="setup"><h2>Thanks! Vote saved.</h2><p class="soft">Pass the screen to ${esc(S.vnames[S.vk])}.</p><button class="btn primary big" id="vnext" type="button">I'm ${esc(S.vnames[S.vk])}. Show the topics</button></div>`;
+  $('vnext').focus({ preventScroll: true });
+}
+function voteResult() {
+  const top = Math.max(...S.counts), tied = S.counts.map((c, i) => c === top ? i : -1).filter(i => i >= 0);
+  S.win = tied[Math.floor(Math.random() * tied.length)];
+  const order = S.rest.map((t, i) => i).filter(i => S.counts[i] > 0 || i === S.win).sort((a, b) => S.counts[b] - S.counts[a]);
+  $('board').innerHTML = `<div class="setup"><p class="soft">${tied.length > 1 ? 'It was a tie, so the computer picked from the top ones.' : 'Most votes:'}</p><h2>${S.rest[S.win].em} ${esc(S.rest[S.win].name)} is added to tonight's topics!</h2>
+    <ul class="vbars">${order.map(i => `<li class="${i === S.win ? 'win' : ''}"><span>${S.rest[i].em} ${esc(S.rest[i].name)}</span><em>${S.counts[i]} vote${S.counts[i] === 1 ? '' : 's'}</em></li>`).join('')}</ul>
+    <button class="btn primary big" id="vgo" type="button">Start the game</button></div>`;
+  $('vgo').focus({ preventScroll: true });
+  status('The vote is in!');
+}
+async function start() {
+  $('board').innerHTML = '<div class="setup"><h2>Shuffling the questions…</h2></div>';
+  try { await load(tops); } catch (e) { $('board').innerHTML = '<div class="setup"><h2>Those questions didn’t load.</h2><p class="soft">Check the internet connection and try again.</p><button class="btn primary big" id="back" type="button">Back</button></div>'; S = { phase: 'setup', players: [] }; return; }
+  const pl = names.map((n, i) => ({ name: (n || '').trim() || (names.length === 1 ? 'You' : `Player ${i + 1}`), score: 0 }));
+  const n = +count * pl.length, want = LEVELS[lvl].has;
+  // share the questions out evenly across tonight's topics
+  const pools = tops.map(id => { const all = DATA[id] || [], fit = all.filter(q => want.includes(q[3])); return shuffle((fit.length >= 5 ? fit : all).map(q => [id, q])); }).filter(p => p.length);
+  const list = []; let r = 0;
+  while (list.length < n && pools.length) { const p = pools[r % pools.length]; list.push(p[Math.floor(r / pools.length) % p.length]); r++; }
+  S = { players: pl, k: 0, list: shuffle(list), lvl, phase: 'ask' }; topHTML();
+  ask();
+}
+function ask() {
+  const [id, q] = S.list[S.k], turn = S.k % S.players.length;
+  S.cur = { t: topic(id), q, turn, opts: shuffle([q[1], ...q[2]]), picked: -1, done: false };
+  S.phase = 'ask'; chips(turn); draw();
+}
+const worth = () => PTS[S.cur.q[3]] || 2;
+function draw() {
+  const C = S.cur, solo = S.players.length === 1;
+  const head = solo ? 'Your question' : `<span style="color:${colorOf(C.turn)}">${esc(nameOf(C.turn))}</span>, your question`;
+  const body = `<div class="opts">${C.opts.map((o, i) => { const right = o === C.q[1], cls = C.done ? (right ? ' ok' : C.picked === i ? ' no' : ' dim') : ''; return `<button class="opt${cls}" type="button" data-o="${i}"${C.done ? ' disabled' : ''}>${esc(o)}</button>`; }).join('')}</div>`;
+  const result = C.done ? `<p class="ans"><small>${C.right ? `Right! +${C.got}` : 'The answer is'}</small><b>${esc(C.q[1])}</b>${C.q[4] ? `<small>${esc(C.q[4])}</small>` : ''}</p><button class="btn primary big" id="nexts" type="button">${S.k + 1 >= S.list.length ? 'See who won' : 'Next question'}</button>` : '';
+  $('board').innerHTML = `<div class="play"><p class="lead">${head} <span class="hint">· ${S.k + 1} of ${S.list.length}</span></p>
+    <div class="qcard" style="--tc:${C.t.color}"><span class="tp"><i aria-hidden="true">${C.t.em}</i>${esc(C.t.name)}</span><p class="q">${esc(C.q[0])}</p></div>
+    ${C.done ? '' : `<span class="worth">Worth ${worth()}</span>`}${body}${result}</div>`;
+}
+function answer(good) {
+  const C = S.cur; C.done = true; C.right = good; C.got = good ? worth() : 0;
+  if (good) S.players[C.turn].score += C.got;
+  chips(C.turn); draw(); status(good ? 'Nice!' : 'So close.');
+  const n = $('nexts'); if (n) n.focus({ preventScroll: true });
+}
+function finish() {
+  S.phase = 'over'; chips(-1);
+  const top = Math.max(...S.players.map(p => p.score)), win = S.players.filter(p => p.score === top);
+  if (S.players.length === 1) { $('wt').textContent = `${top} points!`; $('ws').textContent = `${S.list.length} questions on ${LEVELS[S.lvl].name}.`; }
+  else { $('wt').textContent = win.length === 1 ? `${win[0].name} wins!` : `It's a tie: ${win.map(p => p.name).join(' & ')}!`; $('ws').textContent = S.players.slice().sort((a, b) => b.score - a.score).map(p => `${p.name} ${p.score}`).join(' · '); }
+  $('again').textContent = 'Play again'; $('over').hidden = false;
+}
+
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return;
+  const id = b.id;
+  if (id === 'back') return setup();
+  if (S.phase === 'setup') {
+    const rm = b.dataset.rm; if (rm != null) { names.splice(+rm, 1); save(); setup(); return; }
+    if (id === 'add') { names.push(''); save(); setup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); return; }
+    const tb = b.dataset.t; if (tb) { tops = tops.includes(tb) ? tops.filter(x => x !== tb) : tops.concat(tb); save(); b.setAttribute('aria-pressed', tops.includes(tb)); $('serr').textContent = ''; return; }
+    if (id === 'tvote') { tvote = !tvote; save(); b.setAttribute('aria-pressed', tvote); return; }
+    if (id === 'go') { if (!tops.length) { $('serr').textContent = 'Pick at least one topic.'; return; } save(); if (tvote && TOPICS.some(t => !tops.includes(t.id))) voteStart(); else start(); }
+    return;
+  }
+  if (S.phase === 'vote') {
+    if (b.dataset.v != null) { S.counts[+b.dataset.v]++; S.vk++; return S.vk >= S.vnames.length ? voteResult() : votePass(); }
+    if (id === 'vnext') return voteTurn();
+    if (id === 'vgo') { tops = tops.concat(S.rest[S.win].id); save(); return start(); }
+    return;
+  }
+  const C = S.cur; if (!C) return;
+  if (b.dataset.o != null && !C.done) { C.picked = +b.dataset.o; answer(C.opts[C.picked] === C.q[1]); return; }
+  if (id === 'nexts') { S.k++; if (S.k >= S.list.length) finish(); else ask(); }
+});
+$('board').addEventListener('input', e => { const i = e.target.dataset.i; if (i != null && S && S.phase === 'setup') { names[+i] = e.target.value.trim(); save(); } });
+$('new').addEventListener('click', setup);
+$('again').addEventListener('click', () => { $('over').hidden = true; start(); });
+onSeg('count', v => { count = v; press('count', v); save(); });
+
+setup();
+window.__gnt = { get S() { return S; }, start, setup };
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>
