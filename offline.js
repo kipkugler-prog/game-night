@@ -15,6 +15,10 @@
     else if (m.saved === false) say('Not fully saved for offline yet. Open this page again with internet to finish.');
     else if ('left' in m) say(`Saving games for offline play… ${m.left} files to go`);
   });
+  // on a phone hotspot (picked in the shelf's vacation panel) nothing is downloaded and saved copies are used first
+  const hotspot = () => { try { return JSON.parse(localStorage.getItem('game-closet') || '{}').trip === 'hotspot'; } catch (_) { return false; } };
+  const tellTrip = async () => (await navigator.serviceWorker.ready).active.postMessage({ lite: hotspot() });
+  addEventListener('gn-trip', tellTrip);
   // the shelf's "Save the games" button (vacation panel)
   addEventListener('gn-save', async () => {
     if (!navigator.onLine) return say('You need internet to save the games. Try again on Wi-Fi.');
@@ -25,7 +29,8 @@
     try {
       await navigator.serviceWorker.register(new URL('sw.js', here.src), { updateViaCache: 'none' });
       const r = await navigator.serviceWorker.ready;
-      if ((shelf || app) && navigator.onLine && !navigator.connection?.saveData) {
+      if (shelf) await tellTrip();
+      if ((shelf || app) && !hotspot() && navigator.onLine && !navigator.connection?.saveData) {
         if (!get()) say('Saving games for offline play…');
         r.active.postMessage('save');
       }
