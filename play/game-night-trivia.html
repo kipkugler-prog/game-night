@@ -65,8 +65,9 @@ const K = 'closet-gn-trivia';
 const { TOPICS, DATA, CREDIT } = window.GN_TRIVIA;
 const LEVELS = {
   easy: { name: 'Easy', has: ['B'], tip: 'Easy questions only. 1 point each.' },
-  mixed: { name: 'Mixed', has: ['B', 'I', 'X'], tip: 'Easy, medium and hard questions. Easy 1, medium 2, hard 3 points.' },
-  hard: { name: 'Hard', has: ['I', 'X'], tip: 'Medium and hard questions only. Medium 2, hard 3 points.' }
+  inter: { name: 'Intermediate', has: ['I'], tip: 'In-between questions, not too easy and not too hard. 2 points each.' },
+  hard: { name: 'Hard', has: ['X'], tip: 'Hard questions only. 3 points each.' },
+  mixed: { name: 'Mixed', has: ['B', 'I', 'X'], tip: 'Easy, intermediate and hard questions all mixed up. Easy 1, intermediate 2, hard 3 points.' }
 };
 const PTS = { B: 1, I: 2, X: 3 };
 const COLORS = ['#1f5bd8', '#d63c2a', '#1d7a46', '#8a3fd1', '#d06a0a', '#0f8a8a', '#c2347a', '#5b6472'];
@@ -94,7 +95,7 @@ const status = t => { $('status').textContent = t; };
 $('panel').innerHTML = `
   <div class="row"><button class="btn primary" id="new" type="button">New game</button></div>
   <div><span class="lbl">Questions for each player</span>${seg('count', [['5', '5'], ['10', '10'], ['15', '15']], count)}</div>
-  ${help(['The same trivia topics as Game Night TV, on one screen.', 'Pick tonight’s topics, then take turns answering. Pass the screen to the next player.', '<b>Easy</b> questions are worth 1 point, <b>medium</b> 2 and <b>hard</b> 3.', 'Want everyone to have a say? Turn on <b>everyone votes</b>: each player votes, and the topic with the most votes is added.', 'Most points wins.'])}
+  ${help(['The same trivia topics as Game Night TV, on one screen.', 'Pick tonight’s topics, then take turns answering. Pass the screen to the next player.', 'Pick <b>Easy</b>, <b>Intermediate</b>, <b>Hard</b> or <b>Mixed</b>. Easy questions are worth 1 point, intermediate 2 and hard 3.', 'Want everyone to have a say? Turn on <b>everyone votes</b>: each player votes, and the topic with the most votes is added.', 'Most points wins.'])}
   <p class="credit">${esc(CREDIT)}</p>`;
 
 function topHTML() {
