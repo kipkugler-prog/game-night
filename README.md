@@ -9,13 +9,9 @@ The newer card games live in `cardgames.js`.
 - `?dev=1` on either page uses a local test server instead of the live database.
 - Game Night shares the realtime database with Pinewood Party (rooms are separate).
 
-## App icon
-`manifest.webmanifest` + `appicon/` let people add Game Night to a phone or computer as an app that opens `index.html`.
-`app-install.js` runs the "Get the Game Night app" button on the join page. The PNGs are rendered from `appicon/icon.svg`.
-
 ## Playing without internet
 `sw.js` + `offline.js` save the game shelf on the device, so its games work offline after one visit. **After changing anything
-in `play/` or the join page, run `node tools/offline-list.js`** and commit `offline-files.json`, so saved copies update.
+in `play/`, run `node tools/offline-list.js`** and commit `offline-files.json`, so saved copies update.
 The TV games always need the internet.
 
 ## Game shelf (`play/`)
