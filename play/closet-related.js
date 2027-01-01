@@ -23,7 +23,7 @@
       if (e.target === box) return close();
       const b = e.target.closest('[data-cr]'); if (!b) return;
       if (b.dataset.cr === 'no') {
-        box.querySelector('.crbox').innerHTML = `<h2>No problem!</h2><p>All the games here in the Game Night Closet are for you. Pick any box to play.</p><div class="crrow"><button type="button" data-cr="close">Back to the games</button></div>`;
+        box.querySelector('.crbox').innerHTML = `<h2>No problem!</h2><p>The Game Night Closet you're on has the same games as The Game Closet, just without the family ones. Pick any box to play.</p><div class="crrow"><button type="button" data-cr="close">Back to the games</button></div>`;
       } else if (b.dataset.cr === 'yes') {
         box.querySelector('.crbox').innerHTML = `<h2>Welcome, family!</h2><p>If it says you don't have access, ask the family member who runs it to invite you, then sign in to Claude.</p><div class="crrow"><button type="button" class="alt" data-cr="close">Stay here</button><a href="${href}" target="_blank" rel="noopener" data-cr="go">Open The Game Closet ↗</a></div>`;
       } else if (b.dataset.cr === 'close') close();
