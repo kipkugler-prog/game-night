@@ -284,7 +284,7 @@
   "play/hangman.html": "8c44dd256c",
   "play/holiday-heaps-art.js": "a7eebee673",
   "play/holiday-heaps.html": "e70bbc8cda",
-  "play/index.html": "0155182bb3",
+  "play/index.html": "282b247ede",
   "play/learn-and-play.html": "c7ed909287",
   "play/lightbulb-data.js": "1680affb60",
   "play/lightbulb-mobile.js": "9b96814a66",
@@ -329,7 +329,8 @@
   "play/tic-tac-toe.html": "16bf6dbea0",
   "play/two-sticks-trivia.html": "a34a224421",
   "play/war.html": "20e1b8f5e4",
-  "play/whose-kid-quiz.html": "40075d590d",
+  "play/whose-kid-data.js": "1b1c8927c5",
+  "play/whose-kid-quiz.html": "11fd191471",
   "rules.js": "439cb29254",
   "sketch-art.js": "70e5cf52a1",
   "sounds.js": "d0fccd99fd"
