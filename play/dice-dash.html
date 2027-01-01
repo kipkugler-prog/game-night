@@ -35,6 +35,12 @@
 #go{width:100%;min-height:54px;font-size:19px}
 .roll .key{display:none;margin-left:10px;font:700 13px Nunito,sans-serif;vertical-align:middle;border:2px solid #2a210066;border-radius:6px;padding:1px 6px}
 @media(hover:hover) and (pointer:fine){.roll .key{display:inline-block}}
+.lb{display:grid;gap:6px}
+.lbl-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.lbl-list li{display:grid;grid-template-columns:28px minmax(0,1fr) auto 58px;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:var(--card,#fff);border:1px solid var(--line,#d5dce7);font-weight:700}
+.lbl-list .rk{text-align:center;font-weight:800}.lbl-list .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbl-list small{color:var(--soft,#5a6476);text-align:right}
+.lbe{margin:0;color:var(--soft,#5a6476);font-weight:600;font-size:14px}
+.mebox{display:grid;gap:4px}.mebox input{min-height:44px;border-radius:10px;border:1px solid var(--line,#d5dce7);padding:0 12px;font:700 16px Nunito,sans-serif}
 .goal{margin:0;text-align:center;font-weight:800;color:#fff;font-size:17px}
 .clock{justify-self:center;margin:0;min-width:120px;text-align:center;background:rgba(0,0,0,.3);color:#fff;border-radius:999px;padding:4px 16px;font:800 24px/1.2 Nunito,sans-serif;font-variant-numeric:tabular-nums}
 .clock.done{background:#ffd23f;color:#2a2100}
@@ -54,7 +60,8 @@ const COL = [['#d8343f', '#ea4b55'], ['#6a3fc0', '#8358dc'], ['#1d8a56', '#2ba56
 let who = ['1', '2', '3', '2p', 'solo'].includes(sv.who) ? sv.who : '1', lvl = PACE[sv.lvl] ? sv.lvl : 'easy';
 let names = [(sv.names || [])[0] || 'Player 1', (sv.names || [])[1] || 'Player 2'], wins = [0, 0, 0, 0];
 let VER = ClosetVersions.get('dice-dash'), G = null, gen = 0;
-const save = () => { Object.assign(sv, { who, lvl, names }); store.set(K, sv); };
+let me = typeof sv.me === 'string' && sv.me ? sv.me : '', lb = sv.lb && typeof sv.lb === 'object' ? sv.lb : {}, resetArm = 0;
+const save = () => { Object.assign(sv, { who, lvl, names, me, lb }); store.set(K, sv); };
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 const nameOf = p => G.P[p].cpu ? CN[p] : who === '2p' ? names[p] : 'You';
 const kept = p => G.P[p].k.filter(Boolean).length;
@@ -121,6 +128,7 @@ async function go() {
 function win(p) {
   if (!G.live) return; G.live = false; G.over = true; wins[p]++; const s = G.P[p], t = (performance.now() - G.t0) / 1000, bk = 'best-' + VER; let nb = false; clock(t, true);
   if (!s.cpu && (!sv[bk] || t < sv[bk])) { nb = true; sv[bk] = Math.round(t * 10) / 10; store.set(K, sv); }
+  if (!s.cpu) addLB(who === '2p' ? names[p] : (me || 'Player'), t);
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(s.cpu ? f / 2 : f, .18), i * 110));
   $('wt').textContent = who === 'solo' ? `${t.toFixed(1)} seconds!` : s.cpu ? `${CN[p]} wins!` : who === '2p' ? `${names[p]} wins!` : 'You win!';
   $('ws').textContent = `${who === 'solo' ? '' : t.toFixed(1) + ' seconds, '}${s.rolls} rolls. ` + (nb ? 'New best time!' : sv[bk] ? `Best time: ${sv[bk]} seconds` : '');
@@ -159,13 +167,35 @@ function draw(p) {
   });
   s.moved = null; z.querySelector('.roll').disabled = !G.live;
 }
+/* leaderboard: for each name, their fastest time and how many races they've won, per version */
+function addLB(n, t) {
+  n = String(n).trim().slice(0, 12) || 'Player'; const b = lb[VER] = lb[VER] || {}; const e = b[n] = b[n] || { b: 0, w: 0 };
+  e.w++; t = Math.round(t * 10) / 10; if (!e.b || t < e.b) e.b = t; save(); showLB();
+}
+function showLB() {
+  const box = $('lb'); if (!box) return;
+  const rows = Object.entries(lb[VER] || {}).sort((a, c) => a[1].b - c[1].b).slice(0, 10);
+  const vn = ClosetVersions.name ? ClosetVersions.name('dice-dash', VER) : '';
+  box.innerHTML = `<span class="lbl">🏆 Fastest times${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
+    ? `<ol class="lbl-list">${rows.map(([n, e], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${e.b.toFixed(1)}s</b><small>${e.w} win${e.w === 1 ? '' : 's'}</small></li>`).join('')}</ol>`
+    : '<p class="lbe">No times yet. Win a race to get on the board!</p>');
+}
+function resetScores() {
+  const btn = $('reset');
+  if (Date.now() - resetArm > 3000) { resetArm = Date.now(); btn.textContent = 'Tap again to erase all scores'; setTimeout(() => { if (Date.now() - resetArm >= 3000) btn.textContent = 'Reset scores'; }, 3100); return; }
+  resetArm = 0; wins = [0, 0, 0, 0]; lb = {}; Object.keys(sv).filter(k => k.startsWith('best-')).forEach(k => delete sv[k]); save();
+  btn.textContent = 'Scores reset!'; setTimeout(() => { btn.textContent = 'Reset scores'; }, 1500); showLB(); if (!G.live) ready();
+}
 function status() { $('status').textContent = G.over ? '' : G.live ? 'Tap a number to grab it, then roll!' : who === '2p' ? 'Two players, one screen' : who === 'solo' ? (sv['best-' + VER] ? `Beat ${sv['best-' + VER]} seconds` : 'Race the clock') : 'Ready to race?'; }
 $('panel').innerHTML = `<div><span class="lbl">Race against computers</span>${seg('who', [['1', '1'], ['2', '2'], ['3', '3']], who)}</div>
   <div><span class="lbl">Or</span>${seg('who2', [['2p', '2 players'], ['solo', 'Just the clock']], who)}</div>
   <div id="lvlBox"><span class="lbl">Computer speed</span>${seg('lvl', [['easy', 'Slow'], ['med', 'Medium'], ['hard', 'Fast']], lvl)}</div>
+  <label class="mebox" id="meBox"><span class="lbl">Your name (for the leaderboard)</span><input id="me" maxlength="12" autocomplete="off" placeholder="Type your name" value="${esc(me)}"></label>
+  <div class="lb" id="lb"></div>
+  <button class="btn" id="reset" type="button">Reset scores</button>
   <div class="names" id="names">${names.map((n, i) => `<label><span class="lbl">Player ${i + 1}</span><input data-n="${i}" maxlength="12" autocomplete="off" value="${esc(n)}"></label>`).join('')}</div>
   ${help(['Everybody rolls at the same time. No turns!', 'Roll all ten dice. Tap a number you have a lot of, and every die with that number is kept.', 'Roll the rest. Tap the new matches to grab them before you roll again!', 'You can switch numbers by tapping a different one.', 'First to get all ten to match wins.', 'Keyboard: Space starts the race and rolls, and 1 to 6 grabs that number. Two players: Space rolls for Player 1, Enter for Player 2.', 'Lucky rolls: once you grab a number, your next rolls land on it more often.'])}`;
-const showOpts = () => { press('who', who); press('who2', who); $('lvlBox').hidden = who === '2p' || who === 'solo'; $('names').hidden = who !== '2p'; };
+const showOpts = () => { press('who', who); press('who2', who); $('lvlBox').hidden = who === '2p' || who === 'solo'; $('names').hidden = who !== '2p'; $('meBox').hidden = who === '2p'; };
 function tap(p, i) { const s = G.P[p], v = s.d[i]; if (!G.live || !v) return; if (VER === 'split' && s.k[i]) release(p, v); else if (grab(p, v)) beep(620 + kept(p) * 40, .07); draw(p); }
 $('zones').addEventListener('pointerdown', e => { const z = e.target.closest('.zone'); if (!z) return; const p = +z.dataset.p, b = e.target.closest('.die'); if (b) { e.preventDefault(); tap(p, +b.dataset.i); } else if (e.target.closest('.roll')) { e.preventDefault(); roll(p); } });
 $('zones').addEventListener('click', e => { if (e.detail) return; const z = e.target.closest('.zone'); if (!z) return; const b = e.target.closest('.die'); if (b) tap(+z.dataset.p, +b.dataset.i); else if (e.target.closest('.roll')) roll(+z.dataset.p); });
@@ -181,11 +211,13 @@ $('go').addEventListener('click', go); $('again').addEventListener('click', go);
 const setWho = v => { if (v === who) return; who = v; wins = [0, 0, 0, 0]; save(); showOpts(); ready(); };
 onSeg('who', setWho); onSeg('who2', setWho);
 onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); save(); ready(); });
+$('me').addEventListener('input', e => { me = e.target.value.trim(); save(); if (G && !G.live) G.P.forEach((_, q) => { if (!G.P[q].cpu) draw(q); }); });
+$('reset').addEventListener('click', resetScores);
 $('names').addEventListener('input', e => { const i = +e.target.dataset.n; names[i] = e.target.value.trim() || 'Player ' + (i + 1); save(); draw(i); });
 document.addEventListener('click', e => { if (e.target.closest('.cvbtn') && !G.over) ready(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !G.over) ready(); });
-ClosetVersions.mount({ game: 'dice-dash', onPick: v => { VER = v; ready(); } });
-showOpts(); ready();
+ClosetVersions.mount({ game: 'dice-dash', onPick: v => { VER = v; ready(); showLB(); } });
+showOpts(); ready(); showLB();
 CK.teach({ key: 'dice-dash', title: 'Dice Dash', onOpen: () => { if (!G.over) ready(); }, steps: [
   { t: 'Everybody rolls at once', show: [3, 5, 3, 1, 3].map(n => svg(n, 0, 0, 48)), p: 'There are no turns! You have ten dice, and so does everyone else. Hit Roll as soon as you hear GO.' },
   { t: 'Grab the matches', show: [svg(3, 1, 0, 48), svg(5, 0, 0, 48), svg(3, 1, 0, 48), svg(1, 0, 0, 48), svg(3, 1, 0, 48)], p: 'Tap a number you have a lot of. Every die with that number turns yellow and stays put.' },
