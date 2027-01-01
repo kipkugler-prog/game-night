@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which God's Kid Are You?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Fredoka:wght@500;700&family=Patrick+Hand&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<style>
+/* Which God's Kid Are You? A personality quiz from the old Greek myths. Answer 10 questions, find out which god is your parent. */
+.wk{display:grid;gap:14px}
+.wk h2{font:700 26px/1.2 Fredoka,sans-serif;margin:0}
+.wk .soft{color:var(--soft);font-weight:600;margin:0}
+.wk label{display:grid;gap:6px;font-weight:800}
+.wk input{min-height:48px;border-radius:12px;border:2px solid var(--line);padding:0 14px;font:700 18px Nunito,sans-serif;background:var(--card);color:var(--ink)}
+.qcard{background:linear-gradient(160deg,#1b2a5e,#0f1838);color:#fff;border-radius:18px;padding:18px 20px;display:grid;gap:8px}
+.qcard small{font:800 13px Nunito,sans-serif;color:#ffd23f;letter-spacing:.04em;text-transform:uppercase}
+.qcard b{font:700 24px/1.25 Fredoka,sans-serif}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.bar i{display:block;height:100%;background:#ffd23f;border-radius:99px}
+.ch{display:grid;gap:10px}
+@media(min-width:620px){.ch{grid-template-columns:1fr 1fr}}
+.ch button{min-height:64px;border-radius:14px;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);color:var(--ink);font:700 17px/1.3 Nunito,sans-serif;text-align:left;padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.ch button:hover{border-color:var(--ink)}
+.ch button .e{font:24px 'Noto Color Emoji',sans-serif;flex:none}
+.res{border-radius:20px;padding:22px 20px;color:#fff;display:grid;gap:10px;text-align:center;background:var(--g)}
+.res .big{font:72px/1 'Noto Color Emoji',sans-serif}
+.res h2{font:700 30px/1.15 Fredoka,sans-serif}
+.res p{margin:0;font-size:17px;line-height:1.5}
+.res ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.res li{background:rgba(255,255,255,.2);border-radius:99px;padding:5px 12px;font-weight:800}
+.res .also{font-size:15px;opacity:.9}
+.hist{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.hist li{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-weight:700}
+.hist li .e{font:22px 'Noto Color Emoji',sans-serif}
+.row2{display:flex;gap:10px;flex-wrap:wrap}
+.row2 .btn{flex:1;min-height:52px}
+</style>
+</head>
+<body>
+<script src="qg.js"></script>
+<script>
+{
+const Q = QG.solo({ title: "Which God's Kid Are You?", mainWidth: '720px' });
+const { $, esc, store, help } = Q;
+const K = 'closet-whose-kid';
+const GODS = {
+  zeus: { name: 'Zeus', em: '⚡', g: 'linear-gradient(160deg,#2a4fb8,#14245e)', title: 'King of the gods',
+    about: 'You are a born leader. You speak up, you make plans, and people listen when you talk. Like a thunderstorm, you can be loud, but you always want to be fair.',
+    powers: ['Leading the group', 'Big ideas', 'Brave in a storm'], fact: 'Zeus ruled from the top of Mount Olympus and threw lightning bolts.' },
+  poseidon: { name: 'Poseidon', em: '🌊', g: 'linear-gradient(160deg,#0f8a8a,#0b4f6c)', title: 'God of the sea',
+    about: 'You are calm one minute and full of energy the next, just like the ocean. You love water, adventure and your friends, and you are super loyal to the people you care about.',
+    powers: ['Loyal friend', 'Loves adventure', 'Can go with the flow'], fact: 'Poseidon carried a trident and was said to have made the very first horse.' },
+  athena: { name: 'Athena', em: '🦉', g: 'linear-gradient(160deg,#6b6f7a,#2f3442)', title: 'Goddess of wisdom',
+    about: 'You are clever and you love to figure things out. You think before you act, you make great plans, and you are the one friends ask when they are stuck on a puzzle.',
+    powers: ['Smart plans', 'Puzzle solver', 'Fair and wise'], fact: 'Athena’s symbol is the owl, and the city of Athens is named after her.' },
+  apollo: { name: 'Apollo', em: '☀️', g: 'linear-gradient(160deg,#f0a020,#c25a00)', title: 'God of the sun and music',
+    about: 'You light up the room like sunshine. You love music, art and making people smile, and you usually have a song stuck in your head.',
+    powers: ['Music and art', 'Sunny mood', 'Cheering people up'], fact: 'Apollo drove the sun across the sky and played a golden lyre.' },
+  artemis: { name: 'Artemis', em: '🏹', g: 'linear-gradient(160deg,#4a7a3a,#20402a)', title: 'Goddess of the hunt and the moon',
+    about: 'You love the outdoors, animals and being free. You are independent, you stick up for the little guy, and you are great at hitting your target.',
+    powers: ['Animal lover', 'Sharp aim', 'Brave and free'], fact: 'Artemis is Apollo’s twin sister and rode through the forest with her silver bow.' },
+  hermes: { name: 'Hermes', em: '👟', g: 'linear-gradient(160deg,#d63c8a,#7a1f66)', title: 'Messenger of the gods',
+    about: 'You are quick, funny and full of surprises. You can talk to anybody, you love a good joke or trick, and you are always on the move.',
+    powers: ['Super fast', 'Funny', 'Talks to anyone'], fact: 'Hermes had winged sandals and was only one day old when he played his first trick.' },
+  hephaestus: { name: 'Hephaestus', em: '🔨', g: 'linear-gradient(160deg,#b8461f,#5a1f0f)', title: 'God of the forge',
+    about: 'You love to build, fix and invent things. You would rather make something cool than talk about it, and you never give up on a project.',
+    powers: ['Builder and inventor', 'Works hard', 'Never gives up'], fact: 'Hephaestus built the gods’ palaces, armor and even golden robots that helped him work.' },
+  demeter: { name: 'Demeter', em: '🌾', g: 'linear-gradient(160deg,#b88a1a,#6a4a0a)', title: 'Goddess of the harvest',
+    about: 'You are kind and caring, and you love helping things grow, whether it is a garden, a pet or a friend. You make everyone feel at home.',
+    powers: ['Kind and caring', 'Green thumb', 'Great helper'], fact: 'Demeter made the crops grow, and the seasons change because of her story.' },
+  ares: { name: 'Ares', em: '🛡️', g: 'linear-gradient(160deg,#c62828,#5c0f0f)', title: 'God of courage in battle',
+    about: 'You are brave, strong and you love a challenge. You go all in at sports and games, and you are the first to jump in when somebody needs backup.',
+    powers: ['Super brave', 'Loves sports', 'Never backs down'], fact: 'Ares rode into battle in a chariot pulled by four horses.' }
+};
+const QS = [
+  ['It’s a free Saturday. What do you do first?', [
+    ['🏖️', 'Go swimming or to the beach', { poseidon: 2 }], ['🧩', 'Build or solve something tricky', { athena: 1, hephaestus: 1 }],
+    ['🌲', 'Go explore outside', { artemis: 2 }], ['🎸', 'Play music or draw', { apollo: 2 }]]],
+  ['Your friends are planning a game. You…', [
+    ['📣', 'Take charge and pick the teams', { zeus: 2 }], ['🧠', 'Come up with the winning plan', { athena: 2 }],
+    ['⚽', 'Just want to play and win', { ares: 2 }], ['😂', 'Make everybody laugh', { hermes: 2 }]]],
+  ['Pick a pet.', [
+    ['🦅', 'An eagle', { zeus: 2 }], ['🐬', 'A dolphin', { poseidon: 2 }], ['🦉', 'An owl', { athena: 2 }], ['🦌', 'A deer', { artemis: 1, demeter: 1 }]]],
+  ['Which superpower sounds best?', [
+    ['⚡', 'Control the weather', { zeus: 2 }], ['💨', 'Run super fast', { hermes: 2 }],
+    ['🔥', 'Make anything out of metal', { hephaestus: 2 }], ['🌱', 'Make plants grow instantly', { demeter: 2 }]]],
+  ['Your favorite school subject?', [
+    ['🔬', 'Science or math', { athena: 1, hephaestus: 1 }], ['🎨', 'Art or music', { apollo: 2 }],
+    ['🏃', 'Gym', { ares: 2 }], ['🗺️', 'Anything with maps and far-away places', { hermes: 1, poseidon: 1 }]]],
+  ['A friend is sad. What do you do?', [
+    ['🍪', 'Bring them a snack and a hug', { demeter: 2 }], ['🎶', 'Sing or tell a joke to cheer them up', { apollo: 1, hermes: 1 }],
+    ['🛡️', 'Stand up for them if someone was mean', { ares: 1, artemis: 1 }], ['💡', 'Help them fix the problem', { athena: 1, zeus: 1 }]]],
+  ['Pick a place to live.', [
+    ['⛰️', 'A castle on a mountain top', { zeus: 2 }], ['🏝️', 'A house on the beach', { poseidon: 2 }],
+    ['🏕️', 'A cabin deep in the woods', { artemis: 2 }], ['🏡', 'A farm with a big garden', { demeter: 2 }]]],
+  ['What would you rather make?', [
+    ['🤖', 'A robot', { hephaestus: 2 }], ['🎵', 'A song', { apollo: 2 }], ['🗓️', 'A plan for the best day ever', { athena: 1, zeus: 1 }], ['🥧', 'A yummy pie', { demeter: 2 }]]],
+  ['Pick a word that sounds like you.', [
+    ['🦁', 'Brave', { ares: 2 }], ['🤝', 'Loyal', { poseidon: 2 }], ['🦊', 'Clever', { hermes: 1, athena: 1 }], ['💪', 'Hard-working', { hephaestus: 2 }]]],
+  ['You find a secret door. You…', [
+    ['🚪', 'Charge right in', { ares: 1, zeus: 1 }], ['🔍', 'Look for clues first', { athena: 2 }],
+    ['🤫', 'Sneak in quietly', { hermes: 1, artemis: 1 }], ['🛠️', 'Check how the lock works', { hephaestus: 2 }]]],
+  ['Pick a treat.', [
+    ['🍉', 'Watermelon', { poseidon: 1, demeter: 1 }], ['🍯', 'Honey on toast', { apollo: 1, artemis: 1 }],
+    ['🌶️', 'Something spicy', { ares: 1, hephaestus: 1 }], ['🍬', 'Candy you can trade with friends', { hermes: 2 }]]],
+  ['At game night, you are the one who…', [
+    ['👑', 'Is in charge of the rules', { zeus: 2 }], ['🏆', 'Really, really wants to win', { ares: 2 }],
+    ['🎤', 'Makes it fun for everybody', { apollo: 1, hermes: 1 }], ['🍿', 'Makes sure everyone has snacks', { demeter: 2 }]]]
+];
+const s0 = store.get(K, {});
+let hist = Array.isArray(s0.hist) ? s0.hist.slice(0, 12) : [];
+let S = null;
+const save = () => store.set(K, { hist });
+
+$('panel').innerHTML = `
+  <div class="row"><button class="btn primary" id="new" type="button">Start over</button></div>
+  ${help(['Answer 12 quick questions. There are no wrong answers!', 'At the end you find out which Greek god would be your parent, and what your powers are.', 'Pass the screen so everyone can take it, then see everybody’s results.'])}
+  <p class="credit">Based on the gods of the old Greek myths.</p>`;
+
+function start() {
+  $('over').hidden = true;
+  S = { phase: 'name' };
+  $('board').innerHTML = `<div class="wk"><h2>Which Greek god would be your parent?</h2>
+    <p class="soft">Answer 12 questions. No wrong answers. Just pick what sounds most like you!</p>
+    <label>Your name<input id="nm" maxlength="16" autocomplete="off" placeholder="Type your name"></label>
+    <button class="btn primary" id="begin" type="button" style="min-height:54px;font-size:19px">Start the quiz</button>
+    ${hist.length ? `<h3 style="margin:6px 0 0;font:800 17px Nunito,sans-serif">Tonight's results</h3><ul class="hist">${hist.map(h => `<li><span class="e">${GODS[h.g].em}</span>${esc(h.n)}: kid of ${GODS[h.g].name}</li>`).join('')}</ul><button class="btn" id="clr" type="button">Clear results</button>` : ''}
+  </div>`;
+  $('status').textContent = 'Based on the old Greek myths';
+  const go = () => { S = { phase: 'q', name: $('nm').value.trim() || 'You', i: 0, pts: {} }; ask(); };
+  $('begin').addEventListener('click', go);
+  $('nm').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  if ($('clr')) $('clr').addEventListener('click', () => { hist = []; save(); start(); });
+}
+function ask() {
+  const [q, opts] = QS[S.i];
+  $('board').innerHTML = `<div class="wk"><div class="qcard"><small>Question ${S.i + 1} of ${QS.length}</small><b>${esc(q)}</b><div class="bar"><i style="width:${S.i / QS.length * 100}%"></i></div></div>
+    <div class="ch">${opts.map((o, k) => `<button type="button" data-k="${k}"><span class="e" aria-hidden="true">${o[0]}</span><span>${esc(o[1])}</span></button>`).join('')}</div></div>`;
+  $('status').textContent = S.name === 'You' ? 'Pick one' : `${S.name}, pick one`;
+  $('board').querySelectorAll('.ch button').forEach(b => b.addEventListener('click', () => {
+    const add = opts[+b.dataset.k][2];
+    for (const g in add) S.pts[g] = (S.pts[g] || 0) + add[g];
+    S.i++; if (S.i < QS.length) ask(); else result();
+  }));
+}
+function result() {
+  const order = Object.keys(GODS).map(g => [g, (S.pts[g] || 0) + Math.random() * 0.5]).sort((a, b) => b[1] - a[1]);
+  const g = order[0][0], G = GODS[g], g2 = GODS[order[1][0]];
+  hist.unshift({ n: S.name === 'You' ? 'Player' : S.name, g }); hist = hist.slice(0, 12); save();
+  $('board').innerHTML = `<div class="wk"><div class="res" style="--g:${G.g}"><div class="big" aria-hidden="true">${G.em}</div>
+    <p style="font-weight:800;opacity:.9">${esc(S.name === 'You' ? 'You are' : S.name + ', you are')} a kid of</p>
+    <h2>${G.name}</h2><p style="font-weight:800">${G.title}</p><p>${esc(G.about)}</p>
+    <ul>${G.powers.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+    <p class="also">Fun fact: ${esc(G.fact)}</p>
+    <p class="also">A little bit like ${g2.name} ${g2.em} too!</p></div>
+    <div class="row2"><button class="btn primary" id="next" type="button">Next player</button><button class="btn" id="redo" type="button">Take it again</button></div></div>`;
+  $('status').textContent = `Kid of ${G.name}!`;
+  $('next').addEventListener('click', start);
+  $('redo').addEventListener('click', () => { hist.shift(); save(); S = { phase: 'q', name: S.name, i: 0, pts: {} }; ask(); });
+}
+$('new').addEventListener('click', start);
+start();
+}
+</script>
+<script src="closet-music.js"></script>
+</body>
+</html>
