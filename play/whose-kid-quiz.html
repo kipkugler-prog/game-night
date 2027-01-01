@@ -75,12 +75,13 @@ const s0 = store.get(K, {});
 let hist = Array.isArray(s0.hist) ? s0.hist.filter(h => h && GODS[h.g]).slice(0, 12) : [];
 let S = null;
 const save = () => store.set(K, { hist });
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const add = (m, k) => { for (const g in m) S.pts[g] = (S.pts[g] || 0) + m[g] * k; };
 
 $('panel').innerHTML = `
   <div class="row"><button class="btn primary" id="new" type="button">Start over</button></div>
   <div class="row"><button class="btn" id="galBtn" type="button">See all ${IDS.length} godly parents</button></div>
-  ${help([`Answer questions and play quick screens: pack a bag, pick a sidekick, plan your dream day and pick colors. There are no wrong answers!`, `At the end you find out which of ${IDS.length} Greek gods would be your parent, and what your powers are.`, 'Pass the screen so everyone can take it, then see everybody’s results.'])}
+  ${help([`Answer questions and play quick screens: pack a bag, pick a sidekick, plan your weekend and pick colors. Every screen has a choice for each of the 12 main gods, plus a few surprises. No wrong answers!`, `At the end you find out which of ${IDS.length} Greek gods would be your parent, and what your powers are.`, 'Pass the screen so everyone can take it, then see everybody’s results.'])}
   <p class="credit">Based on the gods of the old Greek myths.</p>`;
 
 function start() {
@@ -102,12 +103,13 @@ const next = () => { S.i++; if (S.i < STEPS.length) step(); else result(); windo
 function step() {
   const st = STEPS[S.i];
   $('status').textContent = S.name === 'You' ? '' : `${S.name}'s turn`;
+  const order = shuffle(st.o.map((_, k) => k));
   if (st.kind === 'q') {
-    $('board').innerHTML = `<div class="wk">${head(st)}<div class="ch">${st.o.map((o, k) => `<button type="button" data-k="${k}"><span class="e" aria-hidden="true">${o[0]}</span><span>${esc(o[1])}</span></button>`).join('')}</div></div>`;
-    $('board').querySelectorAll('.ch button').forEach(b => b.addEventListener('click', () => { add(st.o[+b.dataset.k][2], 1); next(); }));
+    $('board').innerHTML = `<div class="wk">${head(st)}<div class="tiles">${order.map(k => `<button type="button" data-k="${k}"><span class="e" aria-hidden="true">${st.o[k][0]}</span><span>${esc(st.o[k][1])}</span></button>`).join('')}</div></div>`;
+    $('board').querySelectorAll('.tiles button').forEach(b => b.addEventListener('click', () => { add(st.o[+b.dataset.k][2], st.pts || 2); next(); }));
   } else if (st.kind === 'pick') {
     const chosen = new Set();
-    $('board').innerHTML = `<div class="wk">${head(st, true)}<div class="tiles">${st.o.map((o, k) => `<button type="button" data-k="${k}" aria-pressed="false">${st.sw ? `<span class="sw${o[0] === 'rainbow' ? ' rb' : ''}" style="${o[0] === 'rainbow' ? '' : 'background:' + o[0]}" aria-hidden="true"></span>` : `<span class="e" aria-hidden="true">${o[0]}</span>`}<span>${esc(o[1])}</span></button>`).join('')}</div>
+    $('board').innerHTML = `<div class="wk">${head(st, true)}<div class="tiles">${order.map(k => [st.o[k], k]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="false">${/^(#|rainbow$)/.test(o[0]) ? `<span class="sw${o[0] === 'rainbow' ? ' rb' : ''}" style="${o[0] === 'rainbow' ? '' : 'background:' + o[0]}" aria-hidden="true"></span>` : `<span class="e" aria-hidden="true">${o[0]}</span>`}<span>${esc(o[1])}</span></button>`).join('')}</div>
       <button class="btn primary done" id="ok" type="button" disabled>Pick ${st.n}</button></div>`;
     const sync = () => { $('ok').disabled = chosen.size !== st.n; $('ok').textContent = chosen.size === st.n ? 'Done!' : `Pick ${st.n - chosen.size} more`; };
     $('board').querySelectorAll('.tiles button').forEach(b => b.addEventListener('click', () => {
