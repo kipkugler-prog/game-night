@@ -41,6 +41,11 @@
 .lbl-list .rk{text-align:center;font-weight:800}.lbl-list .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbl-list small{color:var(--soft,#5a6476);text-align:right}
 .lbe{margin:0;color:var(--soft,#5a6476);font-weight:600;font-size:14px}
 .mebox{display:grid;gap:4px}.mebox input{min-height:44px;border-radius:10px;border:1px solid var(--line,#d5dce7);padding:0 12px;font:700 16px Nunito,sans-serif}
+.nmrow{display:flex;gap:6px}.nmrow input{flex:1;min-width:0}
+.mic{flex:none;width:48px;min-height:44px;border-radius:10px;border:1px solid var(--line,#d5dce7);background:var(--card,#fff);font:20px 'Noto Color Emoji',sans-serif;cursor:pointer}
+.mic.on{background:#d63c2a;border-color:#d63c2a;animation:micpulse 1s ease-in-out infinite}
+@keyframes micpulse{50%{transform:scale(1.08)}}
+.micmsg{font-size:13px;font-weight:700;color:var(--soft,#5a6476);min-height:0}
 .goal{margin:0;text-align:center;font-weight:800;color:#fff;font-size:17px}
 .clock{justify-self:center;margin:0;min-width:120px;text-align:center;background:rgba(0,0,0,.3);color:#fff;border-radius:999px;padding:4px 16px;font:800 24px/1.2 Nunito,sans-serif;font-variant-numeric:tabular-nums}
 .clock.done{background:#ffd23f;color:#2a2100}
@@ -190,10 +195,10 @@ function status() { $('status').textContent = G.over ? '' : G.live ? 'Tap a numb
 $('panel').innerHTML = `<div><span class="lbl">Race against computers</span>${seg('who', [['1', '1'], ['2', '2'], ['3', '3']], who)}</div>
   <div><span class="lbl">Or</span>${seg('who2', [['2p', '2 players'], ['solo', 'Just the clock']], who)}</div>
   <div id="lvlBox"><span class="lbl">Computer speed</span>${seg('lvl', [['easy', 'Slow'], ['med', 'Medium'], ['hard', 'Fast']], lvl)}</div>
-  <label class="mebox" id="meBox"><span class="lbl">Your name (for the leaderboard)</span><input id="me" maxlength="12" autocomplete="off" placeholder="Type your name" value="${esc(me)}"></label>
+  <label class="mebox" id="meBox"><span class="lbl">Name or nickname (for the leaderboard)</span><span class="nmrow"><input id="me" maxlength="12" autocomplete="off" placeholder="Type or say a name" value="${esc(me)}"><button type="button" class="mic" data-for="me" aria-label="Say your name" hidden>🎤</button></span><span class="micmsg" id="micmsg-me" aria-live="polite"></span></label>
   <div class="lb" id="lb"></div>
   <button class="btn" id="reset" type="button">Reset scores</button>
-  <div class="names" id="names">${names.map((n, i) => `<label><span class="lbl">Player ${i + 1}</span><input data-n="${i}" maxlength="12" autocomplete="off" value="${esc(n)}"></label>`).join('')}</div>
+  <div class="names" id="names">${names.map((n, i) => `<label><span class="lbl">Player ${i + 1}</span><span class="nmrow"><input id="pn${i}" data-n="${i}" maxlength="12" autocomplete="off" value="${esc(n)}"><button type="button" class="mic" data-for="pn${i}" aria-label="Say Player ${i + 1}'s name" hidden>🎤</button></span><span class="micmsg" id="micmsg-pn${i}" aria-live="polite"></span></label>`).join('')}</div>
   ${help(['Everybody rolls at the same time. No turns!', 'Roll all ten dice. Tap a number you have a lot of, and every die with that number is kept.', 'Roll the rest. Tap the new matches to grab them before you roll again!', 'You can switch numbers by tapping a different one.', 'First to get all ten to match wins.', 'Keyboard: Space starts the race and rolls, and 1 to 6 grabs that number. Two players: Space rolls for Player 1, Enter for Player 2.', 'Lucky rolls: once you grab a number, your next rolls land on it more often.'])}`;
 const showOpts = () => { press('who', who); press('who2', who); $('lvlBox').hidden = who === '2p' || who === 'solo'; $('names').hidden = who !== '2p'; $('meBox').hidden = who === '2p'; };
 function tap(p, i) { const s = G.P[p], v = s.d[i]; if (!G.live || !v) return; if (VER === 'split' && s.k[i]) release(p, v); else if (grab(p, v)) beep(620 + kept(p) * 40, .07); draw(p); }
@@ -213,6 +218,22 @@ onSeg('who', setWho); onSeg('who2', setWho);
 onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); save(); ready(); });
 $('me').addEventListener('input', e => { me = e.target.value.trim(); save(); if (G && !G.live) G.P.forEach((_, q) => { if (!G.P[q].cpu) draw(q); }); });
 $('reset').addEventListener('click', resetScores);
+/* 🎤 say a name: uses the browser's own speech-to-text (Chrome, Edge, Safari). Hidden where it isn't there. */
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  let rec = null;
+  document.querySelectorAll('.mic').forEach(b => { b.hidden = false; b.addEventListener('click', () => {
+    const inp = $(b.dataset.for), msg = $('micmsg-' + b.dataset.for);
+    if (rec) { rec.abort(); return; }
+    rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    b.classList.add('on'); msg.textContent = 'Listening… say the name.';
+    rec.onresult = e => { const t = (e.results[0][0].transcript || '').replace(/[.!?,]+$/, '').trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 12);
+      if (t) { inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); msg.textContent = 'Got it! Fix the spelling if it’s wrong.'; } };
+    rec.onerror = e => { msg.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked here. Type the name instead.' : e.error === 'no-speech' ? 'I didn’t hear anything. Tap 🎤 and try again.' : 'That didn’t work. Type the name instead.'; };
+    rec.onend = () => { b.classList.remove('on'); rec = null; if (/Listening/.test(msg.textContent)) msg.textContent = ''; };
+    try { rec.start(); } catch (e) { b.classList.remove('on'); rec = null; msg.textContent = 'That didn’t work. Type the name instead.'; }
+  }); });
+})();
 $('names').addEventListener('input', e => { const i = +e.target.dataset.n; names[i] = e.target.value.trim() || 'Player ' + (i + 1); save(); draw(i); });
 document.addEventListener('click', e => { if (e.target.closest('.cvbtn') && !G.over) ready(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !G.over) ready(); });
