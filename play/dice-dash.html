@@ -175,15 +175,17 @@ function draw(p) {
 /* leaderboard: for each name, their fastest time and how many races they've won, per version */
 function addLB(n, t) {
   n = String(n).trim().slice(0, 12) || 'Player'; const b = lb[VER] = lb[VER] || {}; const e = b[n] = b[n] || { b: 0, w: 0 };
-  e.w++; t = Math.round(t * 10) / 10; if (!e.b || t < e.b) e.b = t; save(); showLB();
+  e.w++; t = Math.round(t * 10) / 10; if (!e.b || t < e.b) e.b = t; if (!e.l || t > e.l) e.l = t; save(); showLB();
 }
 function showLB() {
   const box = $('lb'); if (!box) return;
-  const rows = Object.entries(lb[VER] || {}).sort((a, c) => a[1].b - c[1].b).slice(0, 10);
+  const all = Object.entries(lb[VER] || {}).map(([n, e]) => [n, e.b, e.l || e.b, e.w]);
   const vn = ClosetVersions.name ? ClosetVersions.name('dice-dash', VER) : '';
-  box.innerHTML = `<span class="lbl">🏆 Fastest times${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
-    ? `<ol class="lbl-list">${rows.map(([n, e], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${e.b.toFixed(1)}s</b><small>${e.w} win${e.w === 1 ? '' : 's'}</small></li>`).join('')}</ol>`
+  const list = (title, rows) => `<span class="lbl">${title}${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
+    ? `<ol class="lbl-list">${rows.map(([n, t, w], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${t.toFixed(1)}s</b><small>${w} win${w === 1 ? '' : 's'}</small></li>`).join('')}</ol>`
     : '<p class="lbe">No times yet. Win a race to get on the board!</p>');
+  box.innerHTML = list('🏆 Fastest times', all.map(r => [r[0], r[1], r[3]]).sort((a, c) => a[1] - c[1]).slice(0, 10))
+    + list('🐢 Longest times', all.map(r => [r[0], r[2], r[3]]).sort((a, c) => c[1] - a[1]).slice(0, 10));
 }
 function resetScores() {
   const btn = $('reset');
