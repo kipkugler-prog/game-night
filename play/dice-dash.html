@@ -37,8 +37,11 @@
 @media(hover:hover) and (pointer:fine){.roll .key{display:inline-block}}
 .lb{display:grid;gap:6px}
 .lbl-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.lbl-list li{display:grid;grid-template-columns:28px minmax(0,1fr) auto 58px;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:var(--card,#fff);border:1px solid var(--line,#d5dce7);font-weight:700}
+.lbl-list li{display:grid;grid-template-columns:28px minmax(0,1fr) auto 52px 30px;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:var(--card,#fff);border:1px solid var(--line,#d5dce7);font-weight:700}
 .lbl-list .rk{text-align:center;font-weight:800}.lbl-list .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbl-list small{color:var(--soft,#5a6476);text-align:right}
+.lbl-list .del{width:30px;height:30px;border-radius:8px;border:1px solid var(--line,#d5dce7);background:transparent;color:var(--soft,#5a6476);font:800 13px Nunito,sans-serif;cursor:pointer;padding:0}
+.lbl-list .del.arm{width:auto;padding:0 8px;background:#d63c2a;border-color:#d63c2a;color:#fff}
+.lbl-list li:has(.del.arm){grid-template-columns:28px minmax(0,1fr) auto 52px auto}
 .lbe{margin:0;color:var(--soft,#5a6476);font-weight:600;font-size:14px}
 .mebox{display:grid;gap:4px}.mebox input{min-height:44px;border-radius:10px;border:1px solid var(--line,#d5dce7);padding:0 12px;font:700 16px Nunito,sans-serif}
 .nmrow{display:flex;gap:6px}.nmrow input{flex:1;min-width:0}
@@ -182,7 +185,7 @@ function showLB() {
   const all = Object.entries(lb[VER] || {}).map(([n, e]) => [n, e.b, e.l || e.b, e.w]);
   const vn = ClosetVersions.name ? ClosetVersions.name('dice-dash', VER) : '';
   const list = (title, rows) => `<span class="lbl">${title}${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
-    ? `<ol class="lbl-list">${rows.map(([n, t, w], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${t.toFixed(1)}s</b><small>${w} win${w === 1 ? '' : 's'}</small></li>`).join('')}</ol>`
+    ? `<ol class="lbl-list">${rows.map(([n, t, w], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${t.toFixed(1)}s</b><small>${w} win${w === 1 ? '' : 's'}</small><button type="button" class="del" data-n="${esc(n)}" aria-label="Delete ${esc(n)}'s score">✕</button></li>`).join('')}</ol>`
     : '<p class="lbe">No times yet. Win a race to get on the board!</p>');
   box.innerHTML = list('🏆 Fastest times', all.map(r => [r[0], r[1], r[3]]).sort((a, c) => a[1] - c[1]).slice(0, 10))
     + list('🐢 Longest times', all.map(r => [r[0], r[2], r[3]]).sort((a, c) => c[1] - a[1]).slice(0, 10));
@@ -220,6 +223,12 @@ onSeg('who', setWho); onSeg('who2', setWho);
 onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); save(); ready(); });
 $('me').addEventListener('input', e => { me = e.target.value.trim(); save(); if (G && !G.live) G.P.forEach((_, q) => { if (!G.P[q].cpu) draw(q); }); });
 $('reset').addEventListener('click', resetScores);
+/* delete one person's score: tap ✕, then tap Delete? to be sure */
+$('lb').addEventListener('click', e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  if (!b.classList.contains('arm')) { document.querySelectorAll('#lb .del.arm').forEach(x => { x.classList.remove('arm'); x.textContent = '✕'; }); b.classList.add('arm'); b.textContent = 'Delete?'; setTimeout(() => { if (b.isConnected && b.classList.contains('arm')) { b.classList.remove('arm'); b.textContent = '✕'; } }, 3000); return; }
+  const n = b.dataset.n; if (lb[VER]) { delete lb[VER][n]; save(); } showLB();
+});
 /* 🎤 say a name. Inside Claude it uses Claude's dictation; on the website it uses the browser's own speech-to-text (Chrome, Edge, Safari). */
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
