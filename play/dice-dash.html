@@ -182,13 +182,13 @@ function addLB(n, t) {
 }
 function showLB() {
   const box = $('lb'); if (!box) return;
-  const all = Object.entries(lb[VER] || {}).map(([n, e]) => [n, e.b, e.l || e.b, e.w]);
+  const all = Object.entries(lb[VER] || {}).map(([n, e]) => [n, e.b || 0, e.l === undefined ? e.b || 0 : e.l, e.w]);
   const vn = ClosetVersions.name ? ClosetVersions.name('dice-dash', VER) : '';
-  const list = (title, rows) => `<span class="lbl">${title}${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
-    ? `<ol class="lbl-list">${rows.map(([n, t, w], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${t.toFixed(1)}s</b><small>${w} win${w === 1 ? '' : 's'}</small><button type="button" class="del" data-n="${esc(n)}" aria-label="Delete ${esc(n)}'s score">✕</button></li>`).join('')}</ol>`
+  const list = (title, rows, bd) => `<span class="lbl">${title}${vn ? ' · ' + esc(vn) : ''}</span>` + (rows.length
+    ? `<ol class="lbl-list">${rows.map(([n, t, w], i) => `<li><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span><span class="nm">${esc(n)}</span><b>${t.toFixed(1)}s</b><small>${w} win${w === 1 ? '' : 's'}</small><button type="button" class="del" data-n="${esc(n)}" data-b="${bd}" aria-label="Delete ${esc(n)}'s score from this board">✕</button></li>`).join('')}</ol>`
     : '<p class="lbe">No times yet. Win a race to get on the board!</p>');
-  box.innerHTML = list('🏆 Fastest times', all.map(r => [r[0], r[1], r[3]]).sort((a, c) => a[1] - c[1]).slice(0, 10))
-    + list('🐢 Longest times', all.map(r => [r[0], r[2], r[3]]).sort((a, c) => c[1] - a[1]).slice(0, 10));
+  box.innerHTML = list('🏆 Fastest times', all.filter(r => r[1] > 0).map(r => [r[0], r[1], r[3]]).sort((a, c) => a[1] - c[1]).slice(0, 10), 'b')
+    + list('🐢 Longest times', all.filter(r => r[2] > 0).map(r => [r[0], r[2], r[3]]).sort((a, c) => c[1] - a[1]).slice(0, 10), 'l');
 }
 function resetScores() {
   const btn = $('reset');
@@ -227,7 +227,8 @@ $('reset').addEventListener('click', resetScores);
 $('lb').addEventListener('click', e => {
   const b = e.target.closest('.del'); if (!b) return;
   if (!b.classList.contains('arm')) { document.querySelectorAll('#lb .del.arm').forEach(x => { x.classList.remove('arm'); x.textContent = '✕'; }); b.classList.add('arm'); b.textContent = 'Delete?'; setTimeout(() => { if (b.isConnected && b.classList.contains('arm')) { b.classList.remove('arm'); b.textContent = '✕'; } }, 3000); return; }
-  const n = b.dataset.n; if (lb[VER]) { delete lb[VER][n]; save(); } showLB();
+  const n = b.dataset.n, en = lb[VER] && lb[VER][n];
+  if (en) { if (en.l === undefined) en.l = en.b; en[b.dataset.b] = 0; if (!en.b && !en.l) delete lb[VER][n]; save(); } showLB();
 });
 /* 🎤 say a name. Inside Claude it uses Claude's dictation; on the website it uses the browser's own speech-to-text (Chrome, Edge, Safari). */
 (() => {
