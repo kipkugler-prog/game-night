@@ -34,6 +34,8 @@
 .cdown{position:absolute;inset:0;display:grid;place-items:center;font:800 110px/1 Nunito,sans-serif;color:#fff;text-shadow:0 5px 0 #0006;pointer-events:none;z-index:4}
 #go{width:100%;min-height:54px;font-size:19px}
 .goal{margin:0;text-align:center;font-weight:800;color:#fff;font-size:17px}
+.clock{justify-self:center;margin:0;min-width:120px;text-align:center;background:rgba(0,0,0,.3);color:#fff;border-radius:999px;padding:4px 16px;font:800 24px/1.2 Nunito,sans-serif;font-variant-numeric:tabular-nums}
+.clock.done{background:#ffd23f;color:#2a2100}
 </style>
 </head>
 <body>
@@ -95,16 +97,18 @@ function cpuLoop(p, g) {
 function ready() {
   gen++; const n = who === '2p' ? 2 : who === 'solo' ? 1 : +who + 1;
   G = { live: false, over: false, t0: 0, call: d6(), P: Array.from({ length: n }, (_, p) => ({ cpu: who !== '2p' && p > 0, d: Array(10).fill(0), k: Array(10).fill(false), nums: [], rolls: 0, next: 0 })) };
-  $('over').hidden = true; $('go').hidden = false; $('cd').textContent = ''; build(); status();
+  $('over').hidden = true; $('go').hidden = false; $('cd').textContent = ''; build(); status(); clock(0);
 }
+function clock(t, done) { const c = $('clk'); if (!c) return; c.textContent = '⏱️ ' + (t < 60 ? t.toFixed(1) : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0')); c.classList.toggle('done', !!done); }
+function clockRun(g) { if (g !== gen || !G.live) return; clock((performance.now() - G.t0) / 1000); setTimeout(() => clockRun(g), 100); }
 async function go() {
   ready(); const g = gen; $('go').hidden = true; ac();
   for (const t of ['3', '2', '1']) { $('cd').textContent = t; beep(440, .1); await new Promise(r => setTimeout(r, 600)); if (g !== gen) return; }
-  $('cd').textContent = 'GO!'; beep(880, .25); G.live = true; G.t0 = performance.now(); G.P.forEach((s, p) => { draw(p); if (s.cpu) cpuLoop(p, g); }); status();
+  $('cd').textContent = 'GO!'; beep(880, .25); G.live = true; G.t0 = performance.now(); clockRun(g); G.P.forEach((s, p) => { draw(p); if (s.cpu) cpuLoop(p, g); }); status();
   setTimeout(() => { if (g === gen) $('cd').textContent = ''; }, 500);
 }
 function win(p) {
-  if (!G.live) return; G.live = false; G.over = true; wins[p]++; const s = G.P[p], t = (performance.now() - G.t0) / 1000, bk = 'best-' + VER; let nb = false;
+  if (!G.live) return; G.live = false; G.over = true; wins[p]++; const s = G.P[p], t = (performance.now() - G.t0) / 1000, bk = 'best-' + VER; let nb = false; clock(t, true);
   if (!s.cpu && (!sv[bk] || t < sv[bk])) { nb = true; sv[bk] = Math.round(t * 10) / 10; store.set(K, sv); }
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(s.cpu ? f / 2 : f, .18), i * 110));
   $('wt').textContent = who === 'solo' ? `${t.toFixed(1)} seconds!` : s.cpu ? `${CN[p]} wins!` : who === '2p' ? `${names[p]} wins!` : 'You win!';
@@ -122,7 +126,7 @@ function tick() { for (let i = 0; i < 4; i++) setTimeout(() => beep(170 + Math.r
 /* drawing */
 const PIP = { 0: [], 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 25], [71, 25], [29, 50], [71, 50], [29, 75], [71, 75]] };
 const svg = (n, k, c, w) => `<svg viewBox="0 0 100 100"${w ? ` width="${w}"` : ''} aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="20" fill="${k ? '#e0ab00' : COL[c][0]}"/><rect x="7" y="5" width="86" height="82" rx="17" fill="${k ? '#ffd23f' : COL[c][1]}"/>${PIP[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${k ? '#4a3700' : '#fff'}"/>`).join('')}</svg>`;
-$('board').innerHTML = `<div class="tbl"><p class="goal" id="goal"></p><div class="cpus" id="cpus"></div><div class="zones" id="zones"></div></div><div class="cdown" id="cd" aria-live="assertive"></div>`;
+$('board').innerHTML = `<div class="tbl"><p class="goal" id="goal"></p><p class="clock" id="clk" role="timer" aria-label="Clock">⏱️ 0.0</p><div class="cpus" id="cpus"></div><div class="zones" id="zones"></div></div><div class="cdown" id="cd" aria-live="assertive"></div>`;
 $('below').innerHTML = '<button class="btn primary" id="go" type="button">Start the race</button>';
 function build() {
   $('goal').textContent = VER === 'called' ? `Get ten ${['', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes'][G.call]}!` : VER === 'split' ? 'Get five of one number and five of another!' : 'Get all ten dice to match!';
