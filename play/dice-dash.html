@@ -33,6 +33,8 @@
 .roll:disabled{opacity:.5;cursor:default}
 .cdown{position:absolute;inset:0;display:grid;place-items:center;font:800 110px/1 Nunito,sans-serif;color:#fff;text-shadow:0 5px 0 #0006;pointer-events:none;z-index:4}
 #go{width:100%;min-height:54px;font-size:19px}
+.roll .key{display:none;margin-left:10px;font:700 13px Nunito,sans-serif;vertical-align:middle;border:2px solid #2a210066;border-radius:6px;padding:1px 6px}
+@media(hover:hover) and (pointer:fine){.roll .key{display:inline-block}}
 .goal{margin:0;text-align:center;font-weight:800;color:#fff;font-size:17px}
 .clock{justify-self:center;margin:0;min-width:120px;text-align:center;background:rgba(0,0,0,.3);color:#fff;border-radius:999px;padding:4px 16px;font:800 24px/1.2 Nunito,sans-serif;font-variant-numeric:tabular-nums}
 .clock.done{background:#ffd23f;color:#2a2100}
@@ -77,10 +79,19 @@ function grab(p, v) {
 function release(p, v) { const s = G.P[p]; s.nums = s.nums.filter(x => x !== v); s.k = s.k.map((k, i) => k && s.d[i] !== v); }
 function roll(p) {
   const s = G.P[p], now = performance.now(); if (!G.live || now < s.next) return;
-  s.next = now + 330; s.rolls++; s.moved = s.k.map(k => !k); s.d = s.d.map((x, i) => s.k[i] ? x : d6());
+  s.next = now + 330; s.rolls++; s.moved = s.k.map(k => !k); const want = s.cpu ? [] : wants(p);
+  s.d = s.d.map((x, i) => s.k[i] ? x : want.length && Math.random() < LUCK ? want[Math.floor(Math.random() * want.length)] : d6());
   if (!s.cpu) tick(); draw(p);
 }
 
+/* the numbers a player is collecting right now (Lucky rolls only help people, not the robots) */
+const LUCK = 0.3;
+function wants(p) {
+  const s = G.P[p];
+  if (VER === 'called') return [G.call];
+  if (VER === 'split') return s.nums.filter(v => s.d.filter((x, i) => s.k[i] && x === v).length < 5);
+  return s.nums.slice(0, 1);
+}
 /* computers pick whatever they have most of, then grab and roll at their own pace */
 function cpuGrab(p) {
   const s = G.P[p], left = [1, 2, 3, 4, 5, 6].map(v => [v, s.d.filter((x, i) => x === v && !s.k[i]).length]).sort((a, b) => b[1] - a[1]);
@@ -132,7 +143,7 @@ function build() {
   $('goal').textContent = VER === 'called' ? `Get ten ${['', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes'][G.call]}!` : VER === 'split' ? 'Get five of one number and five of another!' : 'Get all ten dice to match!';
   $('cpus').innerHTML = G.P.map((s, p) => s.cpu ? `<div class="cpu" data-p="${p}"><span>${CN[p]}</span><div class="mini"></div><b></b></div>` : '').join('');
   $('zones').className = 'zones' + (who === '2p' ? ' two' : '');
-  $('zones').innerHTML = G.P.map((s, p) => s.cpu ? '' : `<div class="zone" data-p="${p}"><div class="hd"><span class="nm2"></span><span class="ct"></span></div><div class="dice">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="die" data-i="${i}"></button>`).join('')}</div><button type="button" class="roll">Roll!</button></div>`).join('');
+  $('zones').innerHTML = G.P.map((s, p) => s.cpu ? '' : `<div class="zone" data-p="${p}"><div class="hd"><span class="nm2"></span><span class="ct"></span></div><div class="dice">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="die" data-i="${i}"></button>`).join('')}</div><button type="button" class="roll">Roll!<small class="key">${who === '2p' ? (p ? 'Enter' : 'Space') : 'Space'}</small></button></div>`).join('');
   G.P.forEach((_, p) => draw(p));
 }
 function draw(p) {
@@ -153,16 +164,19 @@ $('panel').innerHTML = `<div><span class="lbl">Race against computers</span>${se
   <div><span class="lbl">Or</span>${seg('who2', [['2p', '2 players'], ['solo', 'Just the clock']], who)}</div>
   <div id="lvlBox"><span class="lbl">Computer speed</span>${seg('lvl', [['easy', 'Slow'], ['med', 'Medium'], ['hard', 'Fast']], lvl)}</div>
   <div class="names" id="names">${names.map((n, i) => `<label><span class="lbl">Player ${i + 1}</span><input data-n="${i}" maxlength="12" autocomplete="off" value="${esc(n)}"></label>`).join('')}</div>
-  ${help(['Everybody rolls at the same time. No turns!', 'Roll all ten dice. Tap a number you have a lot of, and every die with that number is kept.', 'Roll the rest. Tap the new matches to grab them before you roll again!', 'You can switch numbers by tapping a different one.', 'First to get all ten to match wins.', 'Keyboard: Space rolls, and 1 to 6 grabs that number.'])}`;
+  ${help(['Everybody rolls at the same time. No turns!', 'Roll all ten dice. Tap a number you have a lot of, and every die with that number is kept.', 'Roll the rest. Tap the new matches to grab them before you roll again!', 'You can switch numbers by tapping a different one.', 'First to get all ten to match wins.', 'Keyboard: Space starts the race and rolls, and 1 to 6 grabs that number. Two players: Space rolls for Player 1, Enter for Player 2.', 'Lucky rolls: once you grab a number, your next rolls land on it more often.'])}`;
 const showOpts = () => { press('who', who); press('who2', who); $('lvlBox').hidden = who === '2p' || who === 'solo'; $('names').hidden = who !== '2p'; };
 function tap(p, i) { const s = G.P[p], v = s.d[i]; if (!G.live || !v) return; if (VER === 'split' && s.k[i]) release(p, v); else if (grab(p, v)) beep(620 + kept(p) * 40, .07); draw(p); }
 $('zones').addEventListener('pointerdown', e => { const z = e.target.closest('.zone'); if (!z) return; const p = +z.dataset.p, b = e.target.closest('.die'); if (b) { e.preventDefault(); tap(p, +b.dataset.i); } else if (e.target.closest('.roll')) { e.preventDefault(); roll(p); } });
 $('zones').addEventListener('click', e => { if (e.detail) return; const z = e.target.closest('.zone'); if (!z) return; const b = e.target.closest('.die'); if (b) tap(+z.dataset.p, +b.dataset.i); else if (e.target.closest('.roll')) roll(+z.dataset.p); });
 addEventListener('keydown', e => {
-  if (!G.live || who === '2p' || e.target.closest('input') || document.querySelector('.cvbox,.tch')) return;
+  if (e.target.closest('input,select,textarea') || document.querySelector('.cvbox,.tch')) return;
+  if (e.key === ' ' && !G.live) { if (e.repeat) return; if (!$('go').hidden) { e.preventDefault(); go(); } else if (G.over && !$('over').hidden) { e.preventDefault(); go(); } return; }
+  if (!G.live) return;
+  if (who === '2p') { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) roll(e.key === ' ' ? 0 : 1); } return; }
   if (e.key === ' ') { e.preventDefault(); if (!e.repeat) roll(0); } else if (/^[1-6]$/.test(e.key) && G.P[0].d.includes(+e.key)) { if (grab(0, +e.key)) beep(620 + kept(0) * 40, .07); draw(0); }
 });
-addEventListener('keyup', e => { if (e.key === ' ' && G.live) e.preventDefault(); });
+addEventListener('keyup', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('input,select,textarea')) e.preventDefault(); });
 $('go').addEventListener('click', go); $('again').addEventListener('click', go); $('look').addEventListener('click', () => { $('go').hidden = false; });
 const setWho = v => { if (v === who) return; who = v; wins = [0, 0, 0, 0]; save(); showOpts(); ready(); };
 onSeg('who', setWho); onSeg('who2', setWho);
