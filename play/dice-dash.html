@@ -218,21 +218,44 @@ onSeg('who', setWho); onSeg('who2', setWho);
 onSeg('lvl', v => { if (v === lvl) return; lvl = v; press('lvl', v); save(); ready(); });
 $('me').addEventListener('input', e => { me = e.target.value.trim(); save(); if (G && !G.live) G.P.forEach((_, q) => { if (!G.P[q].cpu) draw(q); }); });
 $('reset').addEventListener('click', resetScores);
-/* 🎤 say a name: uses the browser's own speech-to-text (Chrome, Edge, Safari). Hidden where it isn't there. */
+/* 🎤 say a name. Inside Claude it uses Claude's dictation; on the website it uses the browser's own speech-to-text (Chrome, Edge, Safari). */
 (() => {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
-  let rec = null;
-  document.querySelectorAll('.mic').forEach(b => { b.hidden = false; b.addEventListener('click', () => {
-    const inp = $(b.dataset.for), msg = $('micmsg-' + b.dataset.for);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let dict = null, rec = null, cur = null;
+  const btns = () => document.querySelectorAll('.mic');
+  const show = () => btns().forEach(b => { b.hidden = false; });
+  const tidy = t => (t || '').replace(/[.!?,]+$/, '').trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 12);
+  const put = t => { if (!cur || !t) return; const inp = $(cur.dataset.for); inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  const say = (b, t) => { const m = $('micmsg-' + b.dataset.for); if (m) m.textContent = t; };
+  const off = () => { btns().forEach(b => b.classList.remove('on')); };
+  if (SR) show();
+  // Claude's dictation shows up a moment after the page loads, when it can run here
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('dictation').then(d => {
+      if (!d) return; dict = d; show();
+      d.onPartial(({ text }) => put(tidy(text)));
+      d.onFinal(({ text }) => { const t = tidy(text); if (!t) return; put(t); if (cur) say(cur, 'Got it! Fix the spelling if it’s wrong.'); d.stop().catch(() => {}); });
+      d.onState(({ state }) => { if (state === 'listening') { if (cur) cur.classList.add('on'); } else { off(); if (cur && /Listening/.test(($('micmsg-' + cur.dataset.for) || {}).textContent || '')) say(cur, ''); } });
+    }).catch(() => {});
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.mic'); if (!b) return;
+    if (dict) {
+      if (b.classList.contains('on')) { dict.stop().catch(() => {}); return; }
+      cur = b; say(b, 'Listening… say the name.');
+      dict.start().catch(err => { off(); const r = (err && (err.code || err.message)) || '';
+        say(b, /not_granted/.test(r) ? 'The microphone is off for this page. Type the name instead.' : /dismissed/.test(r) ? 'Tap 🎤 again and choose Allow.' : 'Voice isn’t working here right now. Type the name instead.'); });
+      return;
+    }
+    if (!SR) return;
     if (rec) { rec.abort(); return; }
-    rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
-    b.classList.add('on'); msg.textContent = 'Listening… say the name.';
-    rec.onresult = e => { const t = (e.results[0][0].transcript || '').replace(/[.!?,]+$/, '').trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 12);
-      if (t) { inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); msg.textContent = 'Got it! Fix the spelling if it’s wrong.'; } };
-    rec.onerror = e => { msg.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked here. Type the name instead.' : e.error === 'no-speech' ? 'I didn’t hear anything. Tap 🎤 and try again.' : 'That didn’t work. Type the name instead.'; };
-    rec.onend = () => { b.classList.remove('on'); rec = null; if (/Listening/.test(msg.textContent)) msg.textContent = ''; };
-    try { rec.start(); } catch (e) { b.classList.remove('on'); rec = null; msg.textContent = 'That didn’t work. Type the name instead.'; }
-  }); });
+    cur = b; rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    b.classList.add('on'); say(b, 'Listening… say the name.');
+    rec.onresult = ev => { const t = tidy(ev.results[0][0].transcript); if (t) { put(t); say(b, 'Got it! Fix the spelling if it’s wrong.'); } };
+    rec.onerror = ev => { say(b, ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture' ? 'Voice isn’t working here. Type the name instead.' : ev.error === 'no-speech' ? 'I didn’t hear anything. Tap 🎤 and try again.' : 'That didn’t work. Type the name instead.'); };
+    rec.onend = () => { off(); rec = null; if (/Listening/.test(($('micmsg-' + b.dataset.for) || {}).textContent || '')) say(b, ''); };
+    try { rec.start(); } catch (err) { off(); rec = null; say(b, 'That didn’t work. Type the name instead.'); }
+  });
 })();
 $('names').addEventListener('input', e => { const i = +e.target.dataset.n; names[i] = e.target.value.trim() || 'Player ' + (i + 1); save(); draw(i); });
 document.addEventListener('click', e => { if (e.target.closest('.cvbtn') && !G.over) ready(); });
